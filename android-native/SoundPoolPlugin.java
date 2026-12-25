@@ -160,8 +160,10 @@ public class SoundPoolPlugin extends Plugin {
         }
         Integer id = soundIds.get(name);
         if (id != null && loadedIds.contains(id)) {
-            float vol = Math.max(0f, Math.min(1f, call.getFloat("volume", 0.55f)));
-            float rate = Math.max(0.5f, Math.min(2.0f, call.getFloat("rate", 1.0f)));
+            Float rawVol = call.getFloat("volume", 0.55f);
+            Float rawRate = call.getFloat("rate", 1.0f);
+            float vol = Math.max(0f, Math.min(1f, rawVol != null ? rawVol : 0.55f));
+            float rate = Math.max(0.5f, Math.min(2.0f, rawRate != null ? rawRate : 1.0f));
             soundPool.play(id, vol, vol, 1, 0, rate);
         }
         call.resolve();
@@ -170,14 +172,17 @@ public class SoundPoolPlugin extends Plugin {
     @PluginMethod
     public void syncMusic(PluginCall call) {
         synchronized (this) {
-            if (call.hasOption("playing")) {
-                musicShouldPlay = Boolean.TRUE.equals(call.getBoolean("playing", false));
+            Boolean playing = call.getBoolean("playing");
+            if (playing != null) {
+                musicShouldPlay = playing;
             }
-            if (call.hasOption("muted")) {
-                musicMuted = Boolean.TRUE.equals(call.getBoolean("muted", false));
+            Boolean muted = call.getBoolean("muted");
+            if (muted != null) {
+                musicMuted = muted;
             }
-            if (call.hasOption("suspended")) {
-                appSuspended = Boolean.TRUE.equals(call.getBoolean("suspended", false));
+            Boolean suspended = call.getBoolean("suspended");
+            if (suspended != null) {
+                appSuspended = suspended;
             }
             if (musicShouldPlay && !musicPrepared && !musicPreparing) {
                 prepareMusicIfNeeded();

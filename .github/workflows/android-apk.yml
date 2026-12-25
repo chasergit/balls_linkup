@@ -26,32 +26,68 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Configure preinstalled Android SDK and install platform
+      - name: Configure Android SDK and install platform
         run: |
+          set +o pipefail
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "SDK_DIR=${SDK_DIR}"
+          mkdir -p "${SDK_DIR}"
           echo "ANDROID_HOME=${SDK_DIR}" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=${SDK_DIR}" >> "$GITHUB_ENV"
 
           SDKMANAGER=$(command -v sdkmanager || find "${SDK_DIR}" -maxdepth 4 -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -z "${SDKMANAGER}" ]; then
-            echo "sdkmanager not found in ${SDK_DIR}" >&2
-            exit 1
+            echo "Downloading Android command-line tools..."
+            curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip
+            mkdir -p "${SDK_DIR}/cmdline-tools"
+            rm -rf "${SDK_DIR}/cmdline-tools/latest" /tmp/cmdline-extract
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-extract
+            mv /tmp/cmdline-extract/cmdline-tools "${SDK_DIR}/cmdline-tools/latest"
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
           fi
+          echo "SDKMANAGER=${SDKMANAGER}"
           echo "$(dirname "${SDKMANAGER}")" >> "$GITHUB_PATH"
           echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
 
-          yes | "${SDKMANAGER}" --licenses > /dev/null 2>&1 || true
-          AVAILABLE=$("${SDKMANAGER}" --list 2>/dev/null || true)
+          yes | "${SDKMANAGER}" --sdk_root="${SDK_DIR}" --licenses > /dev/null 2>&1 || true
 
-          PLATFORM=$(printf '%s\n' "$AVAILABLE" | grep -oE 'platforms;android-37(\.[0-9]+)?' | sort -V | head -n 1 || true)
-          if [ -z "$PLATFORM" ]; then
-            PLATFORM=$(printf '%s\n' "$AVAILABLE" | grep -oE 'platforms;android-3[5-9](\.[0-9]+)?' | sort -V | tail -n 1 || true)
+          # Prefer API 37 (Capacitor v9 default), handle android-37.0 naming, fall back to 36
+          SELECTED_API=""
+          for dir_name in "android-37" "android-37.0" "android-36" "android-36.0"; do
+            if [ -d "${SDK_DIR}/platforms/${dir_name}" ]; then
+              SELECTED_API="${dir_name}"
+              echo "Found preinstalled platforms;${dir_name}"
+              break
+            fi
+          done
+          if [ -z "${SELECTED_API}" ]; then
+            for pkg in "platforms;android-37" "platforms;android-37.0" "platforms;android-36"; do
+              echo "Trying ${pkg}..."
+              if "${SDKMANAGER}" --sdk_root="${SDK_DIR}" "platform-tools" "${pkg}"; then
+                SELECTED_API="${pkg#platforms;}"
+                break
+              fi
+            done
           fi
-          BUILD_TOOLS=$(printf '%s\n' "$AVAILABLE" | grep -oE 'build-tools;3[5-9]\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
+          if [ -z "${SELECTED_API}" ]; then
+            echo "Failed to install Android SDK platform (37 or 36)" >&2
+            "${SDKMANAGER}" --sdk_root="${SDK_DIR}" --list | head -n 80 >&2 || true
+            exit 1
+          fi
 
-          echo "Selected: ${PLATFORM} and ${BUILD_TOOLS}"
-          echo "ANDROID_PLATFORM_PKG=${PLATFORM}" >> "$GITHUB_ENV"
-          "${SDKMANAGER}" "platform-tools" "${PLATFORM}" "${BUILD_TOOLS}"
+          # Bridge android-37.0 -> android-37 if runner uses .0 suffix
+          if [ -d "${SDK_DIR}/platforms/android-37.0" ] && [ ! -e "${SDK_DIR}/platforms/android-37" ]; then
+            ln -s "${SDK_DIR}/platforms/android-37.0" "${SDK_DIR}/platforms/android-37"
+            SELECTED_API="android-37"
+          fi
+
+          API_NUM=$(printf '%s' "${SELECTED_API}" | sed -E 's/^android-([0-9]+).*/\1/')
+          echo "ANDROID_API_LEVEL=${API_NUM}" >> "$GITHUB_ENV"
+          echo "Using Android API ${API_NUM} (${SELECTED_API})"
+
+          if ! ls -1 "${SDK_DIR}/build-tools" 2>/dev/null | grep -qE "^3[5-9]\."; then
+            "${SDKMANAGER}" --sdk_root="${SDK_DIR}" "build-tools;${API_NUM}.0.0" || "${SDKMANAGER}" --sdk_root="${SDK_DIR}" "build-tools;36.0.0" || true
+          fi
 
       - name: Install npm dependencies
         run: npm install --no-audit --no-fund
@@ -81,10 +117,9 @@ jobs:
           rm -rf android
           npx cap add android
 
-          API_LEVEL=$(printf '%s' "${ANDROID_PLATFORM_PKG}" | grep -oE '[0-9]+(\.[0-9]+)?$' | cut -d. -f1)
-          if [ -n "$API_LEVEL" ] && [ "$API_LEVEL" != "37" ]; then
-            sed -i "s/compileSdkVersion = 37/compileSdkVersion = ${API_LEVEL}/g" android/variables.gradle
-            sed -i "s/targetSdkVersion = 37/targetSdkVersion = ${API_LEVEL}/g" android/variables.gradle
+          if [ -n "${ANDROID_API_LEVEL}" ] && [ "${ANDROID_API_LEVEL}" != "37" ]; then
+            sed -i "s/compileSdkVersion = 37/compileSdkVersion = ${ANDROID_API_LEVEL}/g" android/variables.gradle
+            sed -i "s/targetSdkVersion = 37/targetSdkVersion = ${ANDROID_API_LEVEL}/g" android/variables.gradle
           fi
 
           mkdir -p android/app/src/main/java/com/ballslinkup/game

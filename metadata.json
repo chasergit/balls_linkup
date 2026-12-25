@@ -1,0 +1,6 @@
+{
+  "name": "Bubbles",
+  "description": "Классический бабл-шутер Bubbles на JavaScript и Canvas 2D со 180 оригинальными уровнями, бесконечным режимом, спецшарами и звуковыми эффектами.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,9 @@
+{
+  "appId": "com.ballslinkup.game",
+  "appName": "Balls LinkUp",
+  "webDir": "dist",
+  "backgroundColor": "#0b2556",
+  "android": {
+    "allowMixedContent": false
+  }
+}

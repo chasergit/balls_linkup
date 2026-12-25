@@ -1,0 +1,19 @@
+{
+  "name": "react-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "node --check src/main.js && node --check src/game/ballStyles.js && node --check src/game/i18n.js && node --check src/game/rules.js && node --check src/game/rules.test.js && node --check src/game/audio.js && node --check src/game/storage.js && node --check src/game/engine.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "vite": "^8.3.0"
+  }
+}

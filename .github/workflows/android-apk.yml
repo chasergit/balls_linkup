@@ -1,0 +1,97 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 37 and Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          BUILD_TOOLS=$(sdkmanager --list | grep -oE 'build-tools;3[67]\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+          echo "Installing platforms;android-37 and ${BUILD_TOOLS:-build-tools;36.0.0}"
+          sdkmanager "platforms;android-37" "${BUILD_TOOLS:-build-tools;36.0.0}"
+
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run unit tests
+        run: node --test src/game/rules.test.js
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Prepare zero-latency WAV SFX and music for Android SoundPool
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          mkdir -p dist/audio
+          cp src/assets/audio/main_music.mp3 dist/audio/main_music.mp3
+          for f in alarm alert balls_click bubble_burst lose menu_click win; do
+            ffmpeg -y -v error -i "src/assets/audio/${f}.mp3" \
+              -af "silenceremove=start_periods=1:start_threshold=-44dB:start_silence=0.002" \
+              -ac 1 -ar 48000 -c:a pcm_s16le "dist/audio/${f}.wav"
+          done
+          ls -lh dist/audio
+
+      - name: Generate Capacitor Android project and register SoundPoolPlugin
+        run: |
+          rm -rf android
+          npx cap add android
+          mkdir -p android/app/src/main/java/com/ballslinkup/game
+          cp android-native/SoundPoolPlugin.java android/app/src/main/java/com/ballslinkup/game/SoundPoolPlugin.java
+          cat <<'EOF' > android/app/src/main/java/com/ballslinkup/game/MainActivity.java
+          package com.ballslinkup.game;
+
+          import android.os.Bundle;
+          import androidx.activity.EdgeToEdge;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(SoundPoolPlugin.class);
+                  super.onCreate(savedInstanceState);
+                  EdgeToEdge.enable(this);
+              }
+          }
+          EOF
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BallsLinkUp-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

@@ -232,6 +232,8 @@ export class LinkUpEngine {
       images[code] = entry;
       return new Promise((resolve) => {
         img.onload = () => {
+          img.onload = null;
+          img.onerror = null;
           if (!this.destroyed) {
             entry.loaded = true;
             if (sampleCtx) {
@@ -249,6 +251,8 @@ export class LinkUpEngine {
           resolve();
         };
         img.onerror = () => {
+          img.onload = null;
+          img.onerror = null;
           hasError = true;
           if (onStep) onStep();
           resolve();
@@ -1176,7 +1180,7 @@ export class LinkUpEngine {
         continue;
       }
       pop.y += pop.vy * dt;
-      pop.vy *= 0.94;
+      pop.vy *= Math.pow(0.94, dt * 60);
     }
 
     for (let i = 0; i < this.bursts.length; i++) {
@@ -1268,8 +1272,8 @@ export class LinkUpEngine {
     if (isStaticState) return;
 
     const shakeMag = this.shakeTrauma * this.shakeTrauma * 9;
-    const sx = (Math.random() - 0.5) * 2 * shakeMag;
-    const sy = (Math.random() - 0.5) * 2 * shakeMag;
+    const sx = shakeMag > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
+    const sy = shakeMag > 0 ? (Math.random() - 0.5) * 2 * shakeMag : 0;
 
     ctx.save();
     ctx.translate(sx, sy);

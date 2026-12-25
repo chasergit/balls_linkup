@@ -28,6 +28,8 @@ const NATIVE_SFX_PATHS = {
 const MUSIC_VOLUME = 0.24;
 const SILENCE_THRESHOLD = 0.006;
 const ATTACK_MARGIN_SEC = 0.002;
+const MAX_RETRY_ATTEMPTS = 3;
+const RETRY_COOLDOWN_MS = 4000;
 
 function findLeadingSilenceSample(buffer) {
   if (!buffer || buffer.length === 0) return 0;
@@ -176,10 +178,14 @@ export class AudioManager {
     this.sfxBuffers = new Map();
     this.sfxLoading = new Set();
     this.sfxDecoding = new Set();
+    this.sfxLoadRetries = new Map();
+    this.sfxDecodeRetries = new Map();
     this.rawMusic = null;
     this.musicBuffer = null;
     this.musicLoading = false;
     this.musicDecoding = false;
+    this.musicLoadRetry = { count: 0, nextAt: 0 };
+    this.musicDecodeRetry = { count: 0, nextAt: 0 };
     this.musicSource = null;
     this.musicGain = null;
     this.musicOffset = 0;
@@ -248,21 +254,34 @@ export class AudioManager {
     return this.webAudio;
   }
 
+  canRetry(state) {
+    if (!state) return true;
+    return state.count < MAX_RETRY_ATTEMPTS && Date.now() >= state.nextAt;
+  }
+
+  bumpRetry(state) {
+    const count = (state?.count || 0) + 1;
+    return { count, nextAt: Date.now() + RETRY_COOLDOWN_MS * count };
+  }
+
   loadSfx(name) {
     const url = SFX_URLS[name];
     if (!url || this.destroyed || this.sfxBuffers.has(name) || this.rawSfx.has(name) || this.sfxLoading.has(name)) {
       return;
     }
+    if (!this.canRetry(this.sfxLoadRetries.get(name))) return;
     this.sfxLoading.add(name);
     loadArrayBuffer(url)
       .then((ab) => {
         this.sfxLoading.delete(name);
         if (this.destroyed || !ab) return;
+        this.sfxLoadRetries.delete(name);
         this.rawSfx.set(name, ab);
         if (this.webAudio) this.decodeOneSfx(name);
       })
       .catch((err) => {
         this.sfxLoading.delete(name);
+        this.sfxLoadRetries.set(name, this.bumpRetry(this.sfxLoadRetries.get(name)));
         if (!this.destroyed) console.warn(`[Audio] Failed to load SFX "${name}":`, err);
       });
   }
@@ -275,16 +294,19 @@ export class AudioManager {
 
   preloadMusic() {
     if (this.destroyed || this.musicBuffer || this.rawMusic || this.musicLoading) return;
+    if (!this.canRetry(this.musicLoadRetry)) return;
     this.musicLoading = true;
     loadArrayBuffer(mainMusicUrl)
       .then((ab) => {
         this.musicLoading = false;
         if (this.destroyed || !ab) return;
+        this.musicLoadRetry = { count: 0, nextAt: 0 };
         this.rawMusic = ab;
         if (this.webAudio) this.decodeMusic();
       })
       .catch((err) => {
         this.musicLoading = false;
+        this.musicLoadRetry = this.bumpRetry(this.musicLoadRetry);
         if (!this.destroyed) console.warn('[Audio] Failed to load music:', err);
       });
   }
@@ -293,17 +315,20 @@ export class AudioManager {
     const ctx = this.webAudio;
     const ab = this.rawSfx.get(name);
     if (!ctx || !ab || this.destroyed || this.sfxBuffers.has(name) || this.sfxDecoding.has(name)) return;
+    if (!this.canRetry(this.sfxDecodeRetries.get(name))) return;
     this.sfxDecoding.add(name);
     decodeWithId3Fallback(ctx, ab)
       .then((audioBuf) => {
         this.sfxDecoding.delete(name);
         if (this.destroyed || !audioBuf || this.sfxBuffers.has(name)) return;
+        this.sfxDecodeRetries.delete(name);
         const startSample = findLeadingSilenceSample(audioBuf);
         this.sfxBuffers.set(name, trimBufferStart(ctx, audioBuf, startSample));
         this.rawSfx.delete(name);
       })
       .catch((err) => {
         this.sfxDecoding.delete(name);
+        this.sfxDecodeRetries.set(name, this.bumpRetry(this.sfxDecodeRetries.get(name)));
         // Keep rawSfx so decodePending() can retry once AudioContext is running
         if (!this.destroyed) console.warn(`[Audio] Failed to decode SFX "${name}":`, err);
       });
@@ -313,17 +338,20 @@ export class AudioManager {
     const ctx = this.webAudio;
     const ab = this.rawMusic;
     if (!ctx || !ab || this.destroyed || this.musicBuffer || this.musicDecoding) return;
+    if (!this.canRetry(this.musicDecodeRetry)) return;
     this.musicDecoding = true;
     decodeWithId3Fallback(ctx, ab)
       .then((audioBuf) => {
         this.musicDecoding = false;
         if (this.destroyed || !audioBuf || this.musicBuffer) return;
+        this.musicDecodeRetry = { count: 0, nextAt: 0 };
         this.musicBuffer = audioBuf;
         this.rawMusic = null;
         this.syncMusic();
       })
       .catch((err) => {
         this.musicDecoding = false;
+        this.musicDecodeRetry = this.bumpRetry(this.musicDecodeRetry);
         // Keep rawMusic so decodePending() can retry once AudioContext is running
         if (!this.destroyed) console.warn('[Audio] Failed to decode music:', err);
       });
@@ -553,10 +581,14 @@ export class AudioManager {
     this.sfxBuffers.clear();
     this.sfxLoading.clear();
     this.sfxDecoding.clear();
+    this.sfxLoadRetries.clear();
+    this.sfxDecodeRetries.clear();
     this.rawMusic = null;
     this.musicBuffer = null;
     this.musicLoading = false;
     this.musicDecoding = false;
+    this.musicLoadRetry = { count: 0, nextAt: 0 };
+    this.musicDecodeRetry = { count: 0, nextAt: 0 };
     if (this.webAudio) {
       if (this.webAudio.state !== 'closed') {
         this.webAudio.close().catch(() => {});

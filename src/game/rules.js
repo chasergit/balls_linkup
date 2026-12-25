@@ -7,7 +7,7 @@
 /**
  * 30 playable tile codes matching extracted 128x128 ball textures (assets/balls/1/1.png .. 30.png).
  */
-export const TOTAL_BALL_TYPES = 30;
+const TOTAL_BALL_TYPES = 30;
 
 export const BUBBLE_SPRITES = Object.fromEntries(
   Array.from({ length: TOTAL_BALL_TYPES }, (_, i) => [i + 1, `${i + 1}.png`]),

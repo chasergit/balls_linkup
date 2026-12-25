@@ -110,6 +110,7 @@ jobs:
               -af "silenceremove=start_periods=1:start_threshold=-44dB:start_silence=0.002" \
               -ac 1 -ar 48000 -c:a pcm_s16le "dist/audio/${f}.wav"
           done
+          rm -f dist/assets/*.mp3
           ls -lh dist/audio
 
       - name: Generate Capacitor Android project and register SoundPoolPlugin

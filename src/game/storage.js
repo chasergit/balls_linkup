@@ -73,11 +73,11 @@ export function writeSave(data) {
   }
 }
 
-export const FIRST_CLEAR_BOOSTER_REWARD = 2;
+const FIRST_CLEAR_BOOSTER_REWARD = 2;
 
 export function recordStageResult(data, stageId, stars) {
   const prevStars = toSafeCount(data.stages[stageId]?.stars, 0);
-  const safeStars = toSafeCount(stars, 0);
+  const safeStars = Math.min(3, toSafeCount(stars, 0));
   const boosterReward = safeStars > 0 && prevStars === 0 ? FIRST_CLEAR_BOOSTER_REWARD : 0;
   const nextStages = {
     ...data.stages,

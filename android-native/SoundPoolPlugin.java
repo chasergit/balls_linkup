@@ -91,6 +91,8 @@ public class SoundPoolPlugin extends Plugin {
         musicPreparing = true;
         try {
             if (musicPlayer != null) {
+                musicPlayer.setOnPreparedListener(null);
+                musicPlayer.setOnErrorListener(null);
                 musicPlayer.release();
                 musicPlayer = null;
             }
@@ -149,22 +151,22 @@ public class SoundPoolPlugin extends Plugin {
 
     @PluginMethod
     public void playSfx(PluginCall call) {
-        if (appSuspended || activityPaused || soundPool == null) {
-            call.resolve();
-            return;
-        }
         String name = call.getString("name");
         if (name == null) {
             call.resolve();
             return;
         }
-        Integer id = soundIds.get(name);
-        if (id != null && loadedIds.contains(id)) {
-            Float rawVol = call.getFloat("volume", 0.55f);
-            Float rawRate = call.getFloat("rate", 1.0f);
-            float vol = Math.max(0f, Math.min(1f, rawVol != null ? rawVol : 0.55f));
-            float rate = Math.max(0.5f, Math.min(2.0f, rawRate != null ? rawRate : 1.0f));
-            soundPool.play(id, vol, vol, 1, 0, rate);
+        Float rawVol = call.getFloat("volume", 0.55f);
+        Float rawRate = call.getFloat("rate", 1.0f);
+        float vol = Math.max(0f, Math.min(1f, rawVol != null ? rawVol : 0.55f));
+        float rate = Math.max(0.5f, Math.min(2.0f, rawRate != null ? rawRate : 1.0f));
+        synchronized (this) {
+            if (!appSuspended && !activityPaused && soundPool != null) {
+                Integer id = soundIds.get(name);
+                if (id != null && loadedIds.contains(id)) {
+                    soundPool.play(id, vol, vol, 1, 0, rate);
+                }
+            }
         }
         call.resolve();
     }
@@ -237,6 +239,8 @@ public class SoundPoolPlugin extends Plugin {
         synchronized (this) {
             if (musicPlayer != null) {
                 try {
+                    musicPlayer.setOnPreparedListener(null);
+                    musicPlayer.setOnErrorListener(null);
                     musicPlayer.release();
                 } catch (Exception ignored) {
                     // Ignore
@@ -246,6 +250,7 @@ public class SoundPoolPlugin extends Plugin {
             musicPrepared = false;
             musicPreparing = false;
             if (soundPool != null) {
+                soundPool.setOnLoadCompleteListener(null);
                 soundPool.release();
                 soundPool = null;
             }

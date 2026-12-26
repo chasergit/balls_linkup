@@ -161,12 +161,44 @@ jobs:
               <color name="ic_launcher_background">#01154f</color>
           </resources>
           EOF
-          mkdir -p "${RES_DIR}/drawable" "${RES_DIR}/drawable-land"
-          rm -f "${RES_DIR}"/drawable-port-*/splash.png "${RES_DIR}"/drawable-land-*/splash.png
-          cp android-native/splash.png "${RES_DIR}/drawable/splash.png"
+          # Use a stretch-proof 1:1 <layer-list> splash + Android 12+ Theme.SplashScreen config
+          mkdir -p "${RES_DIR}/drawable" "${RES_DIR}/values"
+          rm -f "${RES_DIR}"/drawable/splash.png "${RES_DIR}"/drawable-port-*/splash.png "${RES_DIR}"/drawable-land-*/splash.png
           ffmpeg -y -v error -i android-native/icon.png \
-            -vf "scale=420:420:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=#01154f" \
-            "${RES_DIR}/drawable-land/splash.png"
+            -vf "scale=288:288:flags=lanczos,pad=432:432:(ow-iw)/2:(oh-ih)/2:color=#01154f" \
+            "${RES_DIR}/drawable/splash_icon.png"
+          cat <<'EOF' > "${RES_DIR}/drawable/splash.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/ic_launcher_background" />
+              <item
+                  android:width="240dp"
+                  android:height="240dp"
+                  android:gravity="center"
+                  android:drawable="@drawable/splash_icon" />
+          </layer-list>
+          EOF
+          cat <<'EOF' > "${RES_DIR}/values/styles.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+                  <item name="colorPrimary">@color/colorPrimary</item>
+                  <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+                  <item name="colorAccent">@color/colorAccent</item>
+              </style>
+              <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+                  <item name="windowActionBar">false</item>
+                  <item name="windowNoTitle">true</item>
+                  <item name="android:background">@null</item>
+              </style>
+              <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+                  <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+                  <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+                  <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+                  <item name="android:background">@drawable/splash</item>
+              </style>
+          </resources>
+          EOF
 
           npx cap sync android
 

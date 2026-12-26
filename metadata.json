@@ -1,6 +1,6 @@
 {
   "name": "Bubbles",
-  "description": "Классический бабл-шутер Bubbles на JavaScript и Canvas 2D со 180 оригинальными уровнями, бесконечным режимом, спецшарами и звуковыми эффектами.",
+  "description": "Головоломка Balls LinkUp на JavaScript и Canvas 2D: соединяй пары одинаковых шаров за 2 поворота, проходи 100 уровней, выбирай один из 7 стилей шаров и играй с таймером или в спокойном режиме без таймера.",
   "requestFramePermissions": [],
   "majorCapabilities": []
 }

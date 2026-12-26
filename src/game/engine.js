@@ -11,6 +11,7 @@ import {
   findLinkPath,
   generateBoard,
   getStageConfig,
+  getStageHints,
   getStarThresholds,
   shuffleBoard,
   toNeonColor,
@@ -23,6 +24,7 @@ const PARTICLE_POOL = 160;
 const POPUP_POOL = 28;
 const BURST_POOL = 8;
 const MAX_STYLE_CACHE = 3;
+const LOW_TIME_SECONDS = 15;
 
 export class LinkUpEngine {
   constructor(canvas, onHud, onAssetProgress) {
@@ -50,14 +52,18 @@ export class LinkUpEngine {
     this.timeLeft = 100;
     this.totalTime = 100;
     this.starsEarned = 0;
-    this.boosterReward = 0;
+    this.hintsLeft = getStageHints(this.stageId);
+    this.zenUsedInStage = Boolean(this.save.zenMode);
     this.lowTimeBeepTimer = 0;
 
     this.selected = null; // { r, c }
     this.hoverR = -1;
     this.hoverC = -1;
     this.hintPair = null; // { a, b, path, timer }
+    this.hintSpentForMove = false;
+    this.tutorialHint = null; // { a, b, path } shown on Stage 1 until cleared
     this.blockedPair = null; // { a, b, timer }
+    this.errorFlash = 0; // 0..1 smooth red border flash on mismatch
     this.activeLink = null; // { path, a, b, code, age, duration }
     this.slideOffsets = new Map(); // key (r * cols + c) -> { dx, dy }
     this.slidePool = [];
@@ -118,6 +124,11 @@ export class LinkUpEngine {
     this.bgReady = false;
     this.bgCache = null;
     this.boardCache = null;
+    this.lowTimeVignette = null;
+    this.safeProbe = document.createElement('div');
+    this.safeProbe.className = 'safe-probe';
+    this.safeProbe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(this.safeProbe);
     this.bgDirty = true;
     this.hadGameoverEffects = false;
     this.tickFn = (now) => this.tick(now);
@@ -321,6 +332,8 @@ export class LinkUpEngine {
     promises.push(
       new Promise((resolve) => {
         this.bgImage.onload = () => {
+          this.bgImage.onload = null;
+          this.bgImage.onerror = null;
           if (!this.destroyed) {
             this.bgReady = true;
             this.rebuildBgCache();
@@ -329,6 +342,8 @@ export class LinkUpEngine {
           resolve();
         };
         this.bgImage.onerror = () => {
+          this.bgImage.onload = null;
+          this.bgImage.onerror = null;
           bump();
           resolve();
         };
@@ -389,18 +404,16 @@ export class LinkUpEngine {
       starThree: three,
       pairsLeft: this.remainingPairs,
       totalPairs: this.initialPairs,
-      hints: this.save.hints,
-      shuffles: this.save.shuffles,
-      addTimes: this.save.addTimes,
+      hints: this.hintsLeft,
       stars: this.starsEarned,
-      boosterReward: this.boosterReward,
       soundMuted: this.save.soundMuted,
       musicMuted: this.save.musicMuted,
+      zenMode: Boolean(this.save.zenMode),
       language: this.save.language,
       languageSaved: this.save.languageSaved,
       ballStyle: this.save.ballStyle,
       ballStyleSaved: this.save.ballStyleSaved,
-      lowTime: this.gameState === 'playing' && this.timeLeft <= 12,
+      lowTime: this.gameState === 'playing' && !this.save.zenMode && this.timeLeft <= LOW_TIME_SECONDS,
     });
   }
 
@@ -424,7 +437,8 @@ export class LinkUpEngine {
     this.timeLeft = this.stageConfig.time;
     this.totalTime = this.stageConfig.time;
     this.starsEarned = 0;
-    this.boosterReward = 0;
+    this.hintsLeft = getStageHints(this.stageId);
+    this.zenUsedInStage = Boolean(this.save.zenMode);
     this.outcome = 'none';
     this.lowTimeBeepTimer = 0;
 
@@ -432,13 +446,17 @@ export class LinkUpEngine {
     this.hoverR = -1;
     this.hoverC = -1;
     this.hintPair = null;
+    this.hintSpentForMove = false;
+    this.tutorialHint = null;
     this.blockedPair = null;
+    this.errorFlash = 0;
     this.activeLink = null;
     this.clearSlideOffsets();
     this.clearPools();
 
     this.gameState = 'playing';
     this.bgDirty = true;
+    this.refreshTutorialHint();
     this.syncBodyState();
     this.updateLayout();
     this.audio.playMusic('game');
@@ -492,7 +510,10 @@ export class LinkUpEngine {
     this.hoverR = -1;
     this.hoverC = -1;
     this.hintPair = null;
+    this.hintSpentForMove = false;
+    this.tutorialHint = null;
     this.blockedPair = null;
+    this.errorFlash = 0;
     this.activeLink = null;
     this.clearSlideOffsets();
     this.clearPools();
@@ -500,6 +521,52 @@ export class LinkUpEngine {
     this.audio.playMusic('none');
     this.emitHud();
     this.wakeLoop();
+  }
+
+  resetProgress() {
+    this.save = {
+      ...this.save,
+      stages: {},
+    };
+    writeSave(this.save);
+    this.stageId = 1;
+    this.stageConfig = getStageConfig(1);
+    this.starsEarned = 0;
+    this.hintsLeft = getStageHints(1);
+    this.zenUsedInStage = Boolean(this.save.zenMode);
+    this.timeLeft = this.stageConfig.time;
+    this.totalTime = this.stageConfig.time;
+    this.goToTitle();
+  }
+
+  isTutorialStageActive() {
+    return (
+      this.gameState === 'playing' &&
+      this.stageId === 1 &&
+      !((this.save.stages[1]?.stars || 0) > 0)
+    );
+  }
+
+  refreshTutorialHint() {
+    if (!this.isTutorialStageActive() || this.activeLink) {
+      this.tutorialHint = null;
+      return;
+    }
+    this.tutorialHint = findAnySolution(this.grid) || null;
+  }
+
+  toggleZenMode() {
+    this.audio.unlock();
+    const zenMode = !this.save.zenMode;
+    this.save = { ...this.save, zenMode };
+    if (zenMode) {
+      if (this.gameState === 'playing' || this.gameState === 'paused') {
+        this.zenUsedInStage = true;
+      }
+      this.lowTimeBeepTimer = 0;
+    }
+    writeSave(this.save);
+    this.emitHud();
   }
 
   toggleSoundMute() {
@@ -524,18 +591,33 @@ export class LinkUpEngine {
   useHint() {
     if (this.gameState !== 'playing' || this.activeLink) return;
     this.audio.unlock();
-    if (this.save.hints <= 0) {
-      this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + 32, this.t('noHints'), '#ffd966');
-      this.audio.play('alert', 0.4);
-      return;
-    }
     const sol = findAnySolution(this.grid);
     if (!sol) {
       this.autoShuffle();
       return;
     }
-    this.save = { ...this.save, hints: this.save.hints - 1 };
-    writeSave(this.save);
+    if (this.isTutorialStageActive()) {
+      this.tutorialHint = sol;
+      this.hintPair = { ...sol, timer: 2.5 };
+      this.blockedPair = null;
+      this.selected = null;
+      this.audio.play('click', 0.5, 1.35);
+      return;
+    }
+    if (this.hintPair || this.hintSpentForMove) {
+      this.hintPair = { ...sol, timer: 5.5 };
+      this.blockedPair = null;
+      this.selected = null;
+      this.audio.play('click', 0.5, 1.35);
+      return;
+    }
+    if (this.hintsLeft <= 0) {
+      this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + 32, this.t('noHints'), '#ffd966');
+      this.audio.play('alert', 0.4);
+      return;
+    }
+    this.hintsLeft -= 1;
+    this.hintSpentForMove = true;
     this.hintPair = { ...sol, timer: 5.5 };
     this.blockedPair = null;
     this.selected = null;
@@ -543,56 +625,17 @@ export class LinkUpEngine {
     this.emitHud();
   }
 
-  useShuffle() {
-    if (this.gameState !== 'playing' || this.activeLink) return;
-    this.audio.unlock();
-    if (this.save.shuffles <= 0) {
-      this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + 32, this.t('noShuffles'), '#ffd966');
-      this.audio.play('alert', 0.4);
-      return;
-    }
-    this.save = { ...this.save, shuffles: this.save.shuffles - 1 };
-    writeSave(this.save);
-    this.performShuffle(this.t('shuffled'));
-    this.emitHud();
-  }
-
-  useAddTime() {
-    if (this.gameState !== 'playing') return;
-    this.audio.unlock();
-    if (this.save.addTimes <= 0) {
-      this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + 32, this.t('noAddTimes'), '#ffd966');
-      this.audio.play('alert', 0.4);
-      return;
-    }
-    const maxTime = this.totalTime + 30;
-    if (this.timeLeft >= maxTime) {
-      this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + 32, this.t('timeMaxed'), '#ffd966');
-      this.audio.play('alert', 0.4);
-      return;
-    }
-    const added = Math.min(15, maxTime - this.timeLeft);
-    this.save = { ...this.save, addTimes: this.save.addTimes - 1 };
-    writeSave(this.save);
-    this.timeLeft += added;
-    this.audio.play('click', 0.5, 1.35);
-    this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + 26, this.t('addSecPopup', { n: Math.round(added) }), '#5effa8');
-    this.emitHud();
-  }
-
   autoShuffle() {
-    this.performShuffle(this.t('autoShuffled'));
-  }
-
-  performShuffle(label) {
     shuffleBoard(this.grid);
     this.selected = null;
     this.hintPair = null;
+    this.hintSpentForMove = false;
     this.blockedPair = null;
     this.clearSlideOffsets();
+    this.refreshTutorialHint();
     this.audio.play('click', 0.5, 1.35);
     this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.16);
-    this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + this.layout.boardH / 2, label, '#7ef6ff');
+    this.spawnTextPopup(this.layout.viewW / 2, this.layout.boardY + this.layout.boardH / 2, this.t('autoShuffled'), '#7ef6ff');
   }
 
   clearSlideOffsets() {
@@ -647,6 +690,11 @@ export class LinkUpEngine {
       this.boardCache.height = 0;
       this.boardCache = null;
     }
+    this.lowTimeVignette = null;
+    if (this.safeProbe) {
+      this.safeProbe.remove();
+      this.safeProbe = null;
+    }
     for (const pack of this.styleCache.values()) {
       if (pack?.images) {
         for (const entry of Object.values(pack.images)) {
@@ -698,6 +746,7 @@ export class LinkUpEngine {
   };
 
   updateLayout() {
+    this.clearSlideOffsets();
     const parent = this.canvas.parentElement || this.canvas;
     const rect = parent.getBoundingClientRect();
     const viewW = Math.max(1, Math.round(rect.width));
@@ -716,11 +765,11 @@ export class LinkUpEngine {
     const cols = this.stageConfig.cols;
     const isMobile = viewW < 640;
     const isShortLandscape = viewH < 480 && viewW >= 640;
-    const rootStyle = getComputedStyle(document.documentElement);
-    const sat = parseFloat(rootStyle.getPropertyValue('--sat')) || 0;
-    const sar = parseFloat(rootStyle.getPropertyValue('--sar')) || 0;
-    const sab = parseFloat(rootStyle.getPropertyValue('--sab')) || 0;
-    const sal = parseFloat(rootStyle.getPropertyValue('--sal')) || 0;
+    const probeStyle = this.safeProbe ? getComputedStyle(this.safeProbe) : null;
+    const sat = probeStyle ? parseFloat(probeStyle.paddingTop) || 0 : 0;
+    const sar = probeStyle ? parseFloat(probeStyle.paddingRight) || 0 : 0;
+    const sab = probeStyle ? parseFloat(probeStyle.paddingBottom) || 0 : 0;
+    const sal = probeStyle ? parseFloat(probeStyle.paddingLeft) || 0 : 0;
     const topPad = (isMobile ? 96 : isShortLandscape ? 72 : 86) + sat;
     const botPad = (isShortLandscape ? 114 : isMobile ? 76 : 80) + sab;
     const sideLeft = (isMobile ? 12 : 28) + sal;
@@ -742,6 +791,17 @@ export class LinkUpEngine {
 
     this.rebuildBgCache();
     this.rebuildBoardCache();
+    const grad = this.ctx.createRadialGradient(
+      viewW / 2,
+      viewH / 2,
+      Math.min(viewW, viewH) * 0.34,
+      viewW / 2,
+      viewH / 2,
+      Math.max(viewW, viewH) * 0.72,
+    );
+    grad.addColorStop(0, 'rgba(255, 48, 72, 0)');
+    grad.addColorStop(1, 'rgba(255, 42, 68, 1)');
+    this.lowTimeVignette = grad;
     this.wakeLoop();
   }
 
@@ -907,12 +967,14 @@ export class LinkUpEngine {
     if (!this.grid[r]?.[c]) return;
 
     if (!this.selected) {
+      this.blockedPair = null;
       this.selected = { r, c };
       this.audio.play('ballClick', 0.38, 1.15);
       return;
     }
 
     if (this.selected.r === r && this.selected.c === c) {
+      this.blockedPair = null;
       this.selected = null;
       this.audio.play('ballClick', 0.3, 0.9);
       return;
@@ -925,6 +987,7 @@ export class LinkUpEngine {
 
     if (codeA !== codeB) {
       // Switch selection immediately for crisp feel
+      this.blockedPair = null;
       this.selected = b;
       this.audio.play('ballClick', 0.38, 1.15);
       return;
@@ -933,7 +996,8 @@ export class LinkUpEngine {
     const path = findLinkPath(this.grid, a.r, a.c, b.r, b.c);
     if (!path) {
       this.blockedPair = { a, b, timer: 0.45 };
-      this.selected = b;
+      this.errorFlash = 1.0;
+      this.selected = null;
       this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.14);
       this.audio.play('alert', 0.45, 0.95);
       this.spawnTextPopup(this.cellCenterX(b.c), this.cellCenterY(b.r) - 26, this.t('noPathPopup'), '#ff7a82', 1.0, 1.28);
@@ -944,6 +1008,8 @@ export class LinkUpEngine {
     this.audio.play('ballClick', 0.38, 1.15);
     this.selected = null;
     this.hintPair = null;
+    this.hintSpentForMove = false;
+    this.tutorialHint = null;
     const color = this.ballColors[codeA] || '#ffe855';
     this.activeLink = {
       path,
@@ -972,6 +1038,12 @@ export class LinkUpEngine {
     this.grid[a.r][a.c] = 0;
     this.grid[b.r][b.c] = 0;
 
+    this.remainingPairs = Math.floor(countRemaining(this.grid) / 2);
+    if (this.remainingPairs > 0 && !this.save.zenMode && this.timeLeft <= 0) {
+      this.finalizeEnd(false);
+      return;
+    }
+
     this.spawnTileBurst(p1x, p1y, code, 0.22);
     this.spawnTileBurst(p2x, p2y, code, 0.22);
 
@@ -992,8 +1064,6 @@ export class LinkUpEngine {
       off.dy = (m.fromR - m.toR) * this.layout.cellSize;
     }
 
-    this.remainingPairs = Math.floor(countRemaining(this.grid) / 2);
-
     if (this.remainingPairs <= 0) {
       this.finalizeEnd(true);
       return;
@@ -1002,6 +1072,8 @@ export class LinkUpEngine {
     // Auto-shuffle if no valid pairs remain (deadlock protection)
     if (!findAnySolution(this.grid)) {
       this.autoShuffle();
+    } else {
+      this.refreshTutorialHint();
     }
 
     this.emitHud();
@@ -1017,18 +1089,18 @@ export class LinkUpEngine {
     this.hoverR = -1;
     this.hoverC = -1;
     this.hintPair = null;
+    this.hintSpentForMove = false;
+    this.tutorialHint = null;
     this.blockedPair = null;
+    this.errorFlash = 0;
     this.audio.playMusic('none');
     const totalCells = this.stageConfig.rows * this.stageConfig.cols;
-    this.starsEarned = calculateStars(this.timeLeft, this.totalTime, won, totalCells);
+    this.starsEarned =
+      won && (this.save.zenMode || this.zenUsedInStage)
+        ? 1
+        : calculateStars(this.timeLeft, this.totalTime, won, totalCells);
 
-    const { next, boosterReward } = recordStageResult(
-      this.save,
-      this.stageId,
-      this.starsEarned,
-    );
-    this.save = next;
-    this.boosterReward = boosterReward;
+    this.save = recordStageResult(this.save, this.stageId, this.starsEarned);
     writeSave(this.save);
 
     if (won) {
@@ -1158,6 +1230,7 @@ export class LinkUpEngine {
     this.elapsed += dt;
 
     this.shakeTrauma = Math.max(0, this.shakeTrauma - dt * 2.8);
+    this.errorFlash = Math.max(0, this.errorFlash - dt * 2.4);
 
     // Update particles & popups even on gameover for celebration
     for (const p of this.particles) {
@@ -1223,21 +1296,23 @@ export class LinkUpEngine {
       }
     }
 
-    // Countdown timer
-    const prevSec = Math.ceil(this.timeLeft);
-    this.timeLeft = Math.max(0, this.timeLeft - dt);
-    if (this.timeLeft <= 12 && this.timeLeft > 0) {
-      this.lowTimeBeepTimer -= dt;
-      if (this.lowTimeBeepTimer <= 0) {
-        this.lowTimeBeepTimer = 1.0;
-        this.audio.play('alarm', 0.25);
+    // Countdown timer (paused in Zen mode)
+    if (!this.save.zenMode) {
+      const prevSec = Math.ceil(this.timeLeft);
+      this.timeLeft = Math.max(0, this.timeLeft - dt);
+      if (this.timeLeft <= LOW_TIME_SECONDS && this.timeLeft > 0) {
+        this.lowTimeBeepTimer -= dt;
+        if (this.lowTimeBeepTimer <= 0) {
+          this.lowTimeBeepTimer = 1.0;
+          this.audio.play('alarm', 0.25);
+        }
       }
-    }
-    if (Math.ceil(this.timeLeft) !== prevSec) {
-      this.emitHud();
-    }
-    if (this.timeLeft <= 0 && !this.activeLink) {
-      this.finalizeEnd(false);
+      if (Math.ceil(this.timeLeft) !== prevSec) {
+        this.emitHud();
+      }
+      if (this.timeLeft <= 0 && !this.activeLink) {
+        this.finalizeEnd(false);
+      }
     }
   }
 
@@ -1263,7 +1338,7 @@ export class LinkUpEngine {
 
     // 1. Ocean backdrop
     if (this.bgCache) {
-      ctx.drawImage(this.bgCache, 0, 0);
+      ctx.drawImage(this.bgCache, 0, 0, viewW, viewH);
     } else {
       ctx.fillStyle = '#0d4e8c';
       ctx.fillRect(0, 0, viewW, viewH);
@@ -1289,6 +1364,25 @@ export class LinkUpEngine {
       ctx.fill();
     }
 
+    // 2.5 Soft red visual glow on board frame for low time & mismatch errors
+    const lowTimeAlpha =
+      this.gameState === 'playing' && !this.save.zenMode && this.timeLeft <= LOW_TIME_SECONDS && this.timeLeft > 0
+        ? Math.max(0, Math.min(1, (LOW_TIME_SECONDS - this.timeLeft) / 10)) *
+          (0.45 + 0.55 * Math.abs(Math.sin(this.elapsed * (3.2 + (LOW_TIME_SECONDS - this.timeLeft) * 0.2))))
+        : 0;
+    const redGlow = Math.max(lowTimeAlpha, this.errorFlash);
+    if (redGlow > 0.01) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 72, 92, ${(redGlow * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 4 + redGlow * 4;
+      ctx.shadowColor = 'rgba(255, 58, 82, 0.9)';
+      ctx.shadowBlur = 16 + redGlow * 18;
+      ctx.beginPath();
+      ctx.roundRect(boardX - 4, boardY - 4, boardW + 8, boardH + 8, 22);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     const rows = this.grid.length;
     const cols = rows > 0 ? this.grid[0].length : 0;
     const originX = boardX + this.layout.pad;
@@ -1296,9 +1390,14 @@ export class LinkUpEngine {
     const slotSize = cellSize * 0.88;
     const slotHalf = cellSize * 0.44;
 
-    // 4. Hint path preview (pulsing electric neon cyan line)
-    if (this.hintPair) {
-      this.drawLinkPath(ctx, this.hintPair.path, '#00f6ff', 0.65 + 0.35 * Math.sin(this.elapsed * 9), 5.5);
+    // 4. Hint path preview (manual booster or persistent Stage 1 tutorial hint)
+    const activeHint = this.hintPair || (this.isTutorialStageActive() ? this.tutorialHint : null);
+    const isTutorialOnly = !this.hintPair && Boolean(activeHint);
+    if (activeHint) {
+      const hAlpha = isTutorialOnly
+        ? 0.42 + 0.30 * Math.sin(this.elapsed * 5.2)
+        : 0.65 + 0.35 * Math.sin(this.elapsed * 9);
+      this.drawLinkPath(ctx, activeHint.path, '#00f6ff', hAlpha, isTutorialOnly ? 4.5 : 5.5);
     }
 
     // 5. Tiles (30 ball textures)
@@ -1321,9 +1420,9 @@ export class LinkUpEngine {
         const isSel = this.selected && this.selected.r === r && this.selected.c === c;
         const isHover = this.hoverR === r && this.hoverC === c;
         const isHint =
-          this.hintPair &&
-          ((this.hintPair.a.r === r && this.hintPair.a.c === c) ||
-            (this.hintPair.b.r === r && this.hintPair.b.c === c));
+          activeHint &&
+          ((activeHint.a.r === r && activeHint.a.c === c) ||
+            (activeHint.b.r === r && activeHint.b.c === c));
         const isBlocked =
           this.blockedPair &&
           ((this.blockedPair.a.r === r && this.blockedPair.a.c === c) ||
@@ -1333,12 +1432,12 @@ export class LinkUpEngine {
         if (isSel || isHint || isBlocked) {
           const pulse = 1 + Math.sin(this.elapsed * (isSel ? 8 : 11)) * 0.08;
           ctx.save();
-          ctx.fillStyle = isBlocked
-            ? 'rgba(255, 82, 92, 0.35)'
-            : isHint
-              ? 'rgba(94, 246, 255, 0.32)'
-              : 'rgba(255, 230, 80, 0.34)';
-          ctx.strokeStyle = isBlocked ? '#ff6470' : isHint ? '#78ffff' : '#ffe855';
+          ctx.fillStyle = isSel
+            ? 'rgba(255, 230, 80, 0.34)'
+            : isBlocked
+              ? 'rgba(255, 82, 92, 0.35)'
+              : 'rgba(94, 246, 255, 0.32)';
+          ctx.strokeStyle = isSel ? '#ffe855' : isBlocked ? '#ff6470' : '#78ffff';
           ctx.lineWidth = 3;
           ctx.beginPath();
           ctx.roundRect(
@@ -1430,6 +1529,15 @@ export class LinkUpEngine {
     ctx.restore();
 
     ctx.restore();
+
+    // 10. Subtle screen-edge pulse vignette when timer is almost out
+    if (lowTimeAlpha > 0.05 && this.lowTimeVignette) {
+      ctx.save();
+      ctx.globalAlpha = lowTimeAlpha * 0.24;
+      ctx.fillStyle = this.lowTimeVignette;
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
   }
 
   drawLinkPath(ctx, path, neonColor, alpha, width) {

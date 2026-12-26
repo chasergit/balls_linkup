@@ -144,6 +144,12 @@ export function getStageConfig(stageId) {
   return STAGES[idx];
 }
 
+export function getStageHints(stageId) {
+  const clamped = Math.max(1, Math.min(STAGES.length, Math.floor(Number(stageId) || 1)));
+  if (STAGES.length <= 1) return 1;
+  return 1 + Math.round(((clamped - 1) * 4) / (STAGES.length - 1));
+}
+
 function isCellEmpty(grid, r, c) {
   const rows = grid.length;
   const cols = rows > 0 ? grid[0].length : 0;
@@ -398,27 +404,40 @@ export function shuffleBoard(grid, rand = Math.random) {
     if (findAnySolution(grid)) return grid;
   }
 
-  // Deterministic fallback: place an identical pair on adjacent same-row cells when possible
-  let first = coords[0];
-  let target = coords[1];
-  for (let i = 0; i < coords.length - 1; i++) {
-    const a = coords[i];
-    const b = coords[i + 1];
-    if (a.r === b.r && b.c === a.c + 1) {
-      first = a;
-      target = b;
-      break;
-    }
-  }
-  const v = grid[first.r][first.c];
+  // Deterministic fallback: try pairing identical tiles on adjacent horizontal/vertical cells,
+  // then fall back to checking any remaining pair until a valid path exists.
+  const coordMap = new Map();
   for (let i = 0; i < coords.length; i++) {
-    const p = coords[i];
-    if (p.r === first.r && p.c === first.c) continue;
-    if (grid[p.r][p.c] === v) {
+    coordMap.set(`${coords[i].r},${coords[i].c}`, coords[i]);
+  }
+  const tryPair = (first, target) => {
+    const v = grid[first.r][first.c];
+    if (grid[target.r][target.c] === v && findLinkPath(grid, first.r, first.c, target.r, target.c)) {
+      return true;
+    }
+    for (let i = 0; i < coords.length; i++) {
+      const p = coords[i];
+      if ((p.r === first.r && p.c === first.c) || (p.r === target.r && p.c === target.c)) continue;
+      if (grid[p.r][p.c] !== v) continue;
       const tmp = grid[target.r][target.c];
       grid[target.r][target.c] = v;
       grid[p.r][p.c] = tmp;
-      break;
+      if (findLinkPath(grid, first.r, first.c, target.r, target.c)) return true;
+      grid[p.r][p.c] = v;
+      grid[target.r][target.c] = tmp;
+    }
+    return false;
+  };
+  for (let i = 0; i < coords.length; i++) {
+    const a = coords[i];
+    const right = coordMap.get(`${a.r},${a.c + 1}`);
+    if (right && tryPair(a, right)) return grid;
+    const down = coordMap.get(`${a.r + 1},${a.c}`);
+    if (down && tryPair(a, down)) return grid;
+  }
+  for (let i = 0; i < coords.length; i++) {
+    for (let j = i + 1; j < coords.length; j++) {
+      if (tryPair(coords[i], coords[j])) return grid;
     }
   }
   return grid;

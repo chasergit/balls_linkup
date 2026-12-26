@@ -7,15 +7,13 @@ const STORAGE_KEY = 'bubbles_linkup_js_save_v1';
 function defaultSave() {
   return {
     stages: {},
-    hints: 3,
-    shuffles: 3,
-    addTimes: 3,
     soundMuted: false,
     musicMuted: false,
     language: detectBrowserLanguage(),
     languageSaved: false,
     ballStyle: 1,
     ballStyleSaved: false,
+    zenMode: false,
   };
 }
 
@@ -50,15 +48,13 @@ export function loadSave(maxStageId = STAGES.length) {
     const hasSavedStyle = parsed.ballStyleSaved === true && hasValidStyle;
     return {
       stages: sanitizeStages(parsed.stages, maxStageId),
-      hints: toSafeCount(parsed.hints, base.hints),
-      shuffles: toSafeCount(parsed.shuffles, base.shuffles),
-      addTimes: toSafeCount(parsed.addTimes, base.addTimes),
       soundMuted: typeof parsed.soundMuted === 'boolean' ? parsed.soundMuted : base.soundMuted,
       musicMuted: typeof parsed.musicMuted === 'boolean' ? parsed.musicMuted : base.musicMuted,
       language: hasSavedLang ? parsed.language : base.language,
       languageSaved: hasSavedLang,
       ballStyle: hasValidStyle ? Math.floor(savedStyle) : base.ballStyle,
       ballStyleSaved: hasSavedStyle,
+      zenMode: typeof parsed.zenMode === 'boolean' ? parsed.zenMode : base.zenMode,
     };
   } catch {
     return base;
@@ -73,12 +69,9 @@ export function writeSave(data) {
   }
 }
 
-const FIRST_CLEAR_BOOSTER_REWARD = 2;
-
 export function recordStageResult(data, stageId, stars) {
   const prevStars = toSafeCount(data.stages[stageId]?.stars, 0);
   const safeStars = Math.min(3, toSafeCount(stars, 0));
-  const boosterReward = safeStars > 0 && prevStars === 0 ? FIRST_CLEAR_BOOSTER_REWARD : 0;
   const nextStages = {
     ...data.stages,
     [stageId]: {
@@ -86,14 +79,8 @@ export function recordStageResult(data, stageId, stars) {
     },
   };
   return {
-    boosterReward,
-    next: {
-      ...data,
-      stages: nextStages,
-      hints: data.hints + boosterReward,
-      shuffles: data.shuffles + boosterReward,
-      addTimes: data.addTimes + boosterReward,
-    },
+    ...data,
+    stages: nextStages,
   };
 }
 

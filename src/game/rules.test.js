@@ -11,6 +11,7 @@ import {
   findLinkPath,
   generateBoard,
   getStageConfig,
+  getStageHints,
   getStarThresholds,
   shuffleBoard,
   toNeonColor,
@@ -28,7 +29,7 @@ import {
   BALL_STYLE_URLS,
   normalizeBallStyle,
 } from './ballStyles.js';
-import { loadSave } from './storage.js';
+import { loadSave, recordStageResult } from './storage.js';
 
 test('findLinkPath connects adjacent and same-row clear line (0 corners)', () => {
   const grid = [
@@ -221,6 +222,18 @@ test('shuffleBoard preserves count and produces valid move', () => {
   shuffleBoard(grid);
   assert.equal(countRemaining(grid), before);
   assert.ok(findAnySolution(grid));
+
+  // Sparse board with no horizontally adjacent tiles
+  const sparse = [
+    [1, 0, 2, 0],
+    [0, 3, 0, 4],
+    [4, 0, 3, 0],
+    [0, 2, 0, 1],
+  ];
+  const sparseBefore = countRemaining(sparse);
+  shuffleBoard(sparse, () => 0);
+  assert.equal(countRemaining(sparse), sparseBefore);
+  assert.ok(findAnySolution(sparse));
 });
 
 test('star ratings scale with board size and remaining time', () => {
@@ -288,7 +301,6 @@ test('i18n has all 27 languages with complete keys and accurate browser detectio
   assert.equal(detectBrowserLanguage({ languages: ['xx-ZZ'], language: 'uk' }), 'uk');
   assert.equal(detectBrowserLanguage({ languages: ['xx-ZZ'] }), 'en');
   assert.equal(translate('en', 'levelsProgress', { done: 3, total: 100 }), '3/100 levels');
-  assert.equal(translate('ru', 'addSecPopup', { n: 15 }), '+15 СЕК');
 });
 
 test('ballStyles defines 7 packs with preview icons and 30 textures each', () => {
@@ -328,7 +340,6 @@ test('loadSave sanitizes corrupted stages entries and clamps star counts', () =>
         },
         hints: -4,
         shuffles: 'oops',
-        addTimes: 5.9,
         ballStyle: 99,
       }),
     ],
@@ -344,12 +355,29 @@ test('loadSave sanitizes corrupted stages entries and clamps star counts', () =>
       1: { stars: 2 },
       2: { stars: 3 },
     });
-    assert.equal(save.hints, 3);
-    assert.equal(save.shuffles, 3);
-    assert.equal(save.addTimes, 5);
+    assert.equal('hints' in save, false);
+    assert.equal('shuffles' in save, false);
     assert.equal(save.ballStyle, 1);
+    const updated = recordStageResult(save, 3, 2);
+    assert.equal(updated.stages[3].stars, 2);
+    assert.equal('hints' in updated, false);
+    assert.equal('shuffles' in updated, false);
   } finally {
     if (prevWindow === undefined) delete globalThis.window;
     else globalThis.window = prevWindow;
+  }
+});
+
+test('getStageHints scales monotonically from 1 on level 1 to 5 on level 100', () => {
+  assert.equal(getStageHints(1), 1);
+  assert.equal(getStageHints(100), 5);
+  assert.equal(getStageHints(0), 1);
+  assert.equal(getStageHints(999), 5);
+  let prev = 0;
+  for (let id = 1; id <= 100; id++) {
+    const h = getStageHints(id);
+    assert.ok(h >= 1 && h <= 5, `hints out of range on level ${id}: ${h}`);
+    assert.ok(h >= prev, `hints decreased on level ${id}: ${h} < ${prev}`);
+    prev = h;
   }
 });

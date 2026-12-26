@@ -141,6 +141,39 @@ jobs:
               }
           }
           EOF
+
+          # Generate launcher icons and splash screens from android-native/icon.png & splash.png
+          RES_DIR="android/app/src/main/res"
+          for spec in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
+            IFS=':' read -r d sz fg <<< "${spec}"
+            mkdir -p "${RES_DIR}/mipmap-${d}"
+            ffmpeg -y -v error -i android-native/icon.png -vf "scale=${sz}:${sz}:flags=lanczos" "${RES_DIR}/mipmap-${d}/ic_launcher.png"
+            cp "${RES_DIR}/mipmap-${d}/ic_launcher.png" "${RES_DIR}/mipmap-${d}/ic_launcher_round.png"
+            inner=$(( fg * 68 / 100 ))
+            ffmpeg -y -v error -i android-native/icon.png \
+              -vf "scale=${inner}:${inner}:flags=lanczos,pad=${fg}:${fg}:(ow-iw)/2:(oh-ih)/2:color=#01154f" \
+              "${RES_DIR}/mipmap-${d}/ic_launcher_foreground.png"
+          done
+          mkdir -p "${RES_DIR}/values"
+          cat <<'EOF' > "${RES_DIR}/values/ic_launcher_background.xml"
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="ic_launcher_background">#01154f</color>
+          </resources>
+          EOF
+          mkdir -p "${RES_DIR}/drawable"
+          cp android-native/splash.png "${RES_DIR}/drawable/splash.png"
+          for d in "${RES_DIR}"/drawable-port-*; do
+            [ -d "${d}" ] && cp android-native/splash.png "${d}/splash.png"
+          done
+          ffmpeg -y -v error -i android-native/icon.png \
+            -vf "scale=420:420:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=#01154f" \
+            /tmp/splash_land.png
+          for d in "${RES_DIR}"/drawable-land-*; do
+            [ -d "${d}" ] && cp /tmp/splash_land.png "${d}/splash.png"
+          done
+          rm -f /tmp/splash_land.png
+
           npx cap sync android
 
       - name: Build debug APK

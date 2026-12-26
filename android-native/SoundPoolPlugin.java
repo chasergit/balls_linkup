@@ -89,6 +89,7 @@ public class SoundPoolPlugin extends Plugin {
     private synchronized void prepareMusicIfNeeded() {
         if (musicPath == null || musicPrepared || musicPreparing) return;
         musicPreparing = true;
+        MediaPlayer mp = null;
         try {
             if (musicPlayer != null) {
                 musicPlayer.setOnPreparedListener(null);
@@ -96,7 +97,7 @@ public class SoundPoolPlugin extends Plugin {
                 musicPlayer.release();
                 musicPlayer = null;
             }
-            MediaPlayer mp = new MediaPlayer();
+            mp = new MediaPlayer();
             mp.setAudioAttributes(
                 new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
@@ -119,12 +120,34 @@ public class SoundPoolPlugin extends Plugin {
                 synchronized (SoundPoolPlugin.this) {
                     musicPrepared = false;
                     musicPreparing = false;
+                    try {
+                        player.setOnPreparedListener(null);
+                        player.setOnErrorListener(null);
+                        player.release();
+                    } catch (Exception ignored) {
+                        // Ignore release errors
+                    }
+                    if (musicPlayer == player) {
+                        musicPlayer = null;
+                    }
                 }
                 return true;
             });
             musicPlayer = mp;
             mp.prepareAsync();
         } catch (Exception ignored) {
+            if (mp != null) {
+                try {
+                    mp.setOnPreparedListener(null);
+                    mp.setOnErrorListener(null);
+                    mp.release();
+                } catch (Exception ignoredRelease) {
+                    // Ignore release errors
+                }
+                if (musicPlayer == mp) {
+                    musicPlayer = null;
+                }
+            }
             musicPreparing = false;
             musicPrepared = false;
         }

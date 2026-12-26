@@ -14,14 +14,14 @@ const ICONS = {
   home: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="currentColor" aria-hidden="true"><path d="M12 3.2 3.5 10.6h2.3V20a1 1 0 0 0 1 1h3.7v-5.5h3V21h3.7a1 1 0 0 0 1-1v-9.4h2.3L12 3.2z"/></svg>`,
   close: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>`,
   hint: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>`,
-  shuffle: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17c4 0 5-10 9-10h7m-3-3 3 3-3 3"/><path d="M4 7c2.4 0 3.7 2.5 5 5"/><path d="M13 17h7m-3-3 3 3-3 3"/></svg>`,
-  clock: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>`,
   soundOn: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg>`,
   soundOff: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/><path d="m16 9 5 6m0-6-5 6" stroke="#ff8282" stroke-width="2.6"/></svg>`,
   musicOn: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/></svg>`,
   musicOff: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3" fill="currentColor"/><circle cx="18" cy="16" r="3" fill="currentColor"/><path d="m3 3 18 18" stroke="#ff8282" stroke-width="2.6"/></svg>`,
   lock: `<svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
   globe: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg>`,
+  infinity: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`,
   check: `<svg viewBox="0 0 16 16" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"/></svg>`,
 };
 
@@ -123,6 +123,7 @@ let isLoading = true;
 let stagesOpen = false;
 let languageOpen = false;
 let styleOpen = false;
+let resetConfirmOpen = false;
 let pendingStyleAfterLanguage = false;
 let mountedHudMode = 'none';
 let mountedHudLang = '';
@@ -168,13 +169,17 @@ function renderTitle(hud) {
           <span class="text-xs sm:text-sm font-bold text-cyan-100/90 text-center hud-stroke" data-rtl-text>${t('ruleMaxTurns')}</span>
         </div>
 
-        <div class="flex flex-col items-center gap-4 w-full max-w-[260px]">
+        <div class="flex flex-col items-center gap-3 w-full max-w-[260px]">
           <button id="btn-start" data-start="true" type="button" class="btn-gold w-full py-3 sm:py-3.5 px-6 rounded-2xl font-black text-xl tracking-wide flex items-center justify-center gap-2.5 transition cursor-pointer">
             ${ICONS.play}<span>${t('play')}</span>
           </button>
-          <div class="flex flex-col gap-2.5 w-full">
+          <div class="flex flex-col gap-2 w-full">
             <button id="btn-open-stages" type="button" class="btn-ocean w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
               ${ICONS.levels}<span>${t('selectLevelBtn', { total: hud.totalStages })}</span>
+            </button>
+            <button id="btn-title-zen" type="button" aria-pressed="${hud.zenMode ? 'true' : 'false'}" class="btn-ocean zen-toggle ${hud.zenMode ? 'is-active' : ''} w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+              ${ICONS.infinity}<span>${t('zenMode')}</span>
+              <span class="zen-toggle-check" aria-hidden="true">${ICONS.check}</span>
             </button>
             <button id="btn-title-style" type="button" class="btn-ocean w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
               <img src="${BALL_STYLE_ICONS[hud.ballStyle] || BALL_STYLE_ICONS[1]}" alt="" class="w-5 h-5 object-contain" draggable="false" />
@@ -187,9 +192,7 @@ function renderTitle(hud) {
         </div>
       </div>
 
-      <p class="text-center text-[11px] sm:text-sm font-semibold tracking-wide text-cyan-100/85 hud-stroke" data-rtl-text>
-        ${t('hintControl')}
-      </p>
+      <div aria-hidden="true"></div>
     </div>
   `;
 
@@ -200,6 +203,10 @@ function renderTitle(hud) {
   document.getElementById('btn-open-stages').onclick = () => {
     stagesOpen = true;
     renderAll(currentHud);
+  };
+  document.getElementById('btn-title-zen').onclick = (e) => {
+    e.currentTarget.blur();
+    engine.toggleZenMode();
   };
   document.getElementById('btn-title-style').onclick = (e) => {
     e.currentTarget.blur();
@@ -269,14 +276,6 @@ function mountPlayingHud(hud) {
             ${ICONS.hint}<span class="hidden sm:inline">${t('hintBtn')}</span>
             <span id="hud-hints" data-testid="hud-hints" class="min-w-[20px] h-5 px-1 rounded-full bg-black/45 text-white text-[11px] flex items-center justify-center tabular-nums">0</span>
           </button>
-          <button id="btn-shuffle" type="button" tabindex="-1" aria-label="${t('mixAria')}" class="ocean-panel rounded-2xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-lime-200 hover:brightness-110 active:scale-95 transition cursor-pointer">
-            ${ICONS.shuffle}<span class="hidden sm:inline">${t('mixBtn')}</span>
-            <span id="hud-shuffles" data-testid="hud-shuffles" class="min-w-[20px] h-5 px-1 rounded-full bg-black/45 text-white text-[11px] flex items-center justify-center tabular-nums">0</span>
-          </button>
-          <button id="btn-time" type="button" tabindex="-1" aria-label="${t('addTimeAria')}" class="ocean-panel rounded-2xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-amber-200 hover:brightness-110 active:scale-95 transition cursor-pointer">
-            ${ICONS.clock}<span class="hidden sm:inline">${t('addTimeBtn')}</span>
-            <span id="hud-addtimes" data-testid="hud-addtimes" class="min-w-[20px] h-5 px-1 rounded-full bg-black/45 text-white text-[11px] flex items-center justify-center tabular-nums">0</span>
-          </button>
         </div>
       </div>
     </div>
@@ -287,35 +286,36 @@ function mountPlayingHud(hud) {
   document.getElementById('btn-restart').onclick = (e) => { e.currentTarget.blur(); engine.restartStage(); };
   document.getElementById('btn-pause').onclick = (e) => { e.currentTarget.blur(); engine.pauseGame(); };
   document.getElementById('btn-hint').onclick = (e) => { e.currentTarget.blur(); engine.useHint(); };
-  document.getElementById('btn-shuffle').onclick = (e) => { e.currentTarget.blur(); engine.useShuffle(); };
-  document.getElementById('btn-time').onclick = (e) => { e.currentTarget.blur(); engine.useAddTime(); };
 }
 
 function renderPlayingHud(hud) {
   if (mountedHudMode !== 'playing' || mountedHudLang !== hud.language) mountPlayingHud(hud);
 
   const timeSec = Math.ceil(hud.timeLeft);
-  const timerColor = hud.timeRatio < 0.22
-    ? 'bg-gradient-to-r from-rose-500 to-orange-400 timer-low'
-    : hud.timeRatio < 0.48
-      ? 'bg-gradient-to-r from-amber-400 to-yellow-300'
-      : 'bg-gradient-to-r from-emerald-400';
+  const isZen = Boolean(hud.zenMode);
+  const timerColor = isZen
+    ? 'timer-bar-zen'
+    : hud.timeRatio < 0.22
+      ? 'bg-gradient-to-r from-rose-500 timer-low'
+      : hud.timeRatio < 0.48
+        ? 'bg-gradient-to-r from-amber-400'
+        : 'bg-gradient-to-r from-emerald-400';
 
   document.getElementById('hud-stage').textContent = String(hud.stageId);
   document.getElementById('hud-pairs').textContent = `${hud.pairsLeft}/${hud.totalPairs}`;
 
   const timeText = document.getElementById('hud-time-text');
-  timeText.textContent = t('secShort', { n: timeSec });
-  timeText.className = `text-xs font-black tabular-nums hud-stroke min-w-[40px] ${hud.lowTime ? 'text-rose-300' : 'text-white'}`;
+  timeText.textContent = isZen ? '∞' : t('secShort', { n: timeSec });
+  timeText.className = `font-black tabular-nums hud-stroke min-w-[40px] ${isZen ? 'zen-infinity-label text-cyan-200' : `text-xs ${hud.lowTime ? 'text-rose-300' : 'text-white'}`}`;
 
   const timerBar = document.getElementById('hud-timer-bar');
   timerBar.className = `h-full rounded-full transition-[width] ${timerColor}`;
-  timerBar.style.width = `${Math.max(0, Math.min(100, Math.round(hud.timeRatio * 100)))}%`;
+  timerBar.style.width = isZen ? '100%' : `${Math.max(0, Math.min(100, Math.round(hud.timeRatio * 100)))}%`;
 
   const starStates = [
-    { id: 'hud-star-1', pos: 0, lit: hud.timeLeft > 0 },
-    { id: 'hud-star-2', pos: hud.starTwo * 100, lit: hud.timeLeft > 0 && hud.timeRatio >= hud.starTwo },
-    { id: 'hud-star-3', pos: hud.starThree * 100, lit: hud.timeLeft > 0 && hud.timeRatio >= hud.starThree },
+    { id: 'hud-star-1', pos: 0, lit: isZen ? true : hud.timeLeft > 0 },
+    { id: 'hud-star-2', pos: hud.starTwo * 100, lit: !isZen && hud.timeLeft > 0 && hud.timeRatio >= hud.starTwo },
+    { id: 'hud-star-3', pos: hud.starThree * 100, lit: !isZen && hud.timeLeft > 0 && hud.timeRatio >= hud.starThree },
   ];
   for (const s of starStates) {
     const el = document.getElementById(s.id);
@@ -324,17 +324,15 @@ function renderPlayingHud(hud) {
       el.dataset.pos = posStr;
       el.style.left = posStr;
     }
-    const litStr = s.lit ? '1' : '0';
+    const litStr = isZen ? 'zen' : s.lit ? '1' : '0';
     if (el.dataset.lit !== litStr) {
       el.dataset.lit = litStr;
       el.src = s.lit ? starYellowUrl : starGrayUrl;
-      el.className = s.lit ? 'timer-star' : 'timer-star timer-star-off';
+      el.className = isZen ? 'timer-star hidden' : s.lit ? 'timer-star' : 'timer-star timer-star-off';
     }
   }
 
   document.getElementById('hud-hints').textContent = String(hud.hints);
-  document.getElementById('hud-shuffles').textContent = String(hud.shuffles);
-  document.getElementById('hud-addtimes').textContent = String(hud.addTimes);
 
   const btnMusic = document.getElementById('btn-music');
   const musicLabel = hud.musicMuted ? t('musicOn') : t('musicOff');
@@ -353,16 +351,18 @@ function renderPlayingHud(hud) {
 
 function renderModals(hud) {
   let nextKey = 'none';
-  if (languageOpen) {
+  if (resetConfirmOpen) {
+    nextKey = `reset:${hud.language}`;
+  } else if (languageOpen) {
     nextKey = `lang:${hud.language}`;
   } else if (styleOpen) {
     nextKey = `style:${hud.language}`;
   } else if (stagesOpen) {
     nextKey = `stages:${hud.language}`;
   } else if (hud.gameState === 'paused') {
-    nextKey = `paused:${hud.language}:${hud.ballStyle}`;
+    nextKey = `paused:${hud.language}:${hud.ballStyle}:${hud.zenMode ? 1 : 0}`;
   } else if (hud.gameState === 'gameover') {
-    nextKey = `gameover:${hud.language}:${hud.outcome}:${hud.stageId}:${hud.stars}:${hud.boosterReward}`;
+    nextKey = `gameover:${hud.language}:${hud.outcome}:${hud.stageId}:${hud.stars}`;
   }
 
   if (nextKey === renderedModalKey) {
@@ -379,6 +379,34 @@ function renderModals(hud) {
   if (stagesResizeObserver) {
     stagesResizeObserver.disconnect();
     stagesResizeObserver = null;
+  }
+
+  if (resetConfirmOpen) {
+    modalLayer.innerHTML = `
+      <div class="fixed inset-0 flex items-center justify-center safe-modal bg-[#03122c]/72 pointer-events-auto" role="dialog" aria-modal="true" aria-label="${t('resetProgressTitle')}">
+        <div class="ocean-modal rounded-3xl w-full max-w-xs p-6 flex flex-col items-center gap-4 text-center">
+          <div class="reset-icon-badge" aria-hidden="true">${ICONS.trash}</div>
+          <div class="flex flex-col gap-1.5">
+            <h2 class="text-xl font-black text-white hud-stroke">${t('resetProgressTitle')}</h2>
+            <p class="text-sm font-semibold text-cyan-100/85" data-rtl-text>${t('resetProgressText')}</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5 w-full">
+            <button id="btn-reset-cancel" type="button" class="btn-ocean py-2.5 px-3 rounded-xl font-extrabold text-sm flex items-center justify-center cursor-pointer">${t('cancel')}</button>
+            <button id="btn-reset-confirm" type="button" class="btn-danger py-2.5 px-3 rounded-xl font-black text-sm flex items-center justify-center cursor-pointer">${t('resetConfirmBtn')}</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('btn-reset-cancel').onclick = () => {
+      resetConfirmOpen = false;
+      renderAll(currentHud);
+    };
+    document.getElementById('btn-reset-confirm').onclick = () => {
+      resetConfirmOpen = false;
+      stagesOpen = false;
+      engine.resetProgress();
+    };
+    return;
   }
 
   if (languageOpen) {
@@ -477,6 +505,7 @@ function renderModals(hud) {
 
   if (stagesOpen) {
     const save = engine.getSaveData();
+    const hasProgress = Object.values(save.stages).some((r) => r && r.stars > 0);
     const cells = STAGES.map((st) => {
       const rec = save.stages[st.id] || { stars: 0 };
       const unlocked = isStageUnlocked(save, st.id);
@@ -515,6 +544,11 @@ function renderModals(hud) {
               <div id="stages-scrollbar-thumb" class="stages-scrollbar-thumb"></div>
             </div>
           </div>
+          <div class="stages-footer">
+            <button id="btn-stages-reset" type="button" ${hasProgress ? '' : 'disabled'} class="btn-ocean py-2.5 px-5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 ${hasProgress ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'}">
+              ${ICONS.trash}<span>${t('resetProgress')}</span>
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -546,6 +580,11 @@ function renderModals(hud) {
       stagesOpen = false;
       renderAll(currentHud);
     };
+    document.getElementById('btn-stages-reset').onclick = () => {
+      if (!hasProgress) return;
+      resetConfirmOpen = true;
+      renderAll(currentHud);
+    };
     modalLayer.querySelectorAll('[data-stage]').forEach((btn) => {
       if (btn.disabled) return;
       btn.onclick = () => {
@@ -565,6 +604,10 @@ function renderModals(hud) {
           <div class="flex flex-col gap-2.5 w-full">
             <button id="btn-resume" type="button" class="btn-gold w-full py-3 rounded-2xl font-black text-lg flex items-center justify-center gap-2 cursor-pointer">${ICONS.play}<span>${t('resume')}</span></button>
             <button id="btn-p-restart" type="button" class="btn-ocean w-full py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer">${ICONS.restart}<span>${t('restart')}</span></button>
+            <button id="btn-p-zen" type="button" aria-pressed="${hud.zenMode ? 'true' : 'false'}" class="btn-ocean zen-toggle ${hud.zenMode ? 'is-active' : ''} w-full py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer">
+              ${ICONS.infinity}<span>${t('zenMode')}</span>
+              <span class="zen-toggle-check" aria-hidden="true">${ICONS.check}</span>
+            </button>
             <button id="btn-p-style" type="button" class="btn-ocean w-full py-2.5 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer">
               <img src="${BALL_STYLE_ICONS[hud.ballStyle] || BALL_STYLE_ICONS[1]}" alt="" class="w-5 h-5 object-contain" draggable="false" />
               <span>${t('ballStyle')}</span>
@@ -582,6 +625,7 @@ function renderModals(hud) {
     `;
     document.getElementById('btn-resume').onclick = () => engine.resumeGame();
     document.getElementById('btn-p-restart').onclick = () => engine.restartStage();
+    document.getElementById('btn-p-zen').onclick = () => engine.toggleZenMode();
     document.getElementById('btn-p-style').onclick = () => { styleOpen = true; renderAll(currentHud); };
     document.getElementById('btn-p-lang').onclick = () => { languageOpen = true; renderAll(currentHud); };
     document.getElementById('btn-p-stages').onclick = () => { stagesOpen = true; renderAll(currentHud); };
@@ -595,29 +639,6 @@ function renderModals(hud) {
     const starsHtml = won
       ? `<div class="flex items-center justify-center gap-3 my-1">${[1, 2, 3].map((i) => starImg(i <= hud.stars, i === 2 ? 'w-14 h-14 -translate-y-2' : 'w-11 h-11')).join('')}</div>`
       : '';
-    const rewardHtml = won && hud.boosterReward > 0
-      ? `
-        <div class="w-full flex flex-col gap-1.5">
-          <p class="text-[11px] font-bold text-cyan-200/85 uppercase tracking-wider">${t('rewardTitle')}</p>
-          <div class="grid grid-cols-3 gap-2 w-full">
-            <div class="bg-[#03122c]/65 border border-cyan-300/30 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 text-cyan-100">
-              ${ICONS.hint}
-              <span class="text-[10px] font-bold">${t('hintBtn')}</span>
-              <span class="text-sm font-black tabular-nums text-white hud-stroke">+${hud.boosterReward}</span>
-            </div>
-            <div class="bg-[#03122c]/65 border border-cyan-300/30 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 text-lime-200">
-              ${ICONS.shuffle}
-              <span class="text-[10px] font-bold">${t('mixBtn')}</span>
-              <span class="text-sm font-black tabular-nums text-white hud-stroke">+${hud.boosterReward}</span>
-            </div>
-            <div class="bg-[#03122c]/65 border border-cyan-300/30 rounded-xl py-2 px-1 flex flex-col items-center gap-0.5 text-amber-200">
-              ${ICONS.clock}
-              <span class="text-[10px] font-bold">${t('addTimeBtn')}</span>
-              <span class="text-sm font-black tabular-nums text-white hud-stroke">+${hud.boosterReward}</span>
-            </div>
-          </div>
-        </div>`
-      : '';
     const titleText = gameCompleted ? t('gameCompleted') : won ? t('levelCompleted') : t('timeUp');
     const primaryLabel = gameCompleted ? t('toMenu') : won ? t('nextLevel') : t('tryAgain');
     const primaryIcon = gameCompleted ? ICONS.home : ICONS.play;
@@ -629,7 +650,6 @@ function renderModals(hud) {
             ${gameCompleted ? `<p class="text-sm font-extrabold text-amber-200 hud-stroke mt-0.5">${t('allLevelsDone', { total: hud.totalStages })}</p>` : ''}
           </div>
           ${starsHtml}
-          ${rewardHtml}
           <div class="flex flex-col gap-4 w-full">
             <button id="btn-res-primary" data-start="true" type="button" class="btn-gold w-full py-3.5 rounded-2xl font-black text-lg flex items-center justify-center gap-2 cursor-pointer">${primaryIcon}<span>${primaryLabel}</span></button>
             <div class="grid grid-cols-3 gap-2">
@@ -672,22 +692,23 @@ function renderAll(hud) {
   renderModals(hud);
 }
 
-// Unified preload progress (31 engine images + 2 UI images + 7 style preview icons = 40 total)
+// Unified preload progress (engine images + 2 UI images + 7 style preview icons)
 const uiUrls = [starYellowUrl, starGrayUrl, ...BALL_STYLE_IDS.map((id) => BALL_STYLE_ICONS[id])];
-const totalAssets = 31 + uiUrls.length;
+let engineTotal = 31;
 let loadedAssets = 0;
 let engineDone = 0;
 
 function syncPreloadPercent() {
   if (!isLoading) return;
-  const pct = Math.min(99, Math.round((loadedAssets / totalAssets) * 100));
+  const totalAssets = engineTotal + uiUrls.length;
+  const pct = Math.min(99, Math.round((loadedAssets / Math.max(1, totalAssets)) * 100));
   updateLoadingProgress(pct);
 }
 
 const params = new URLSearchParams(window.location.search);
 const isAutostart = params.get('autostart') === '1';
 
-const SELF_SFX_BUTTONS = new Set(['btn-hint', 'btn-shuffle', 'btn-time', 'btn-sound', 'btn-title-sound', 'btn-resume']);
+const SELF_SFX_BUTTONS = new Set(['btn-hint', 'btn-sound', 'btn-title-sound', 'btn-resume']);
 let lastSfxBtn = null;
 let lastSfxTs = 0;
 
@@ -732,7 +753,8 @@ engine = new LinkUpEngine(
     currentHud = hud;
     if (engine) renderAll(hud);
   },
-  (done) => {
+  (done, total) => {
+    if (typeof total === 'number' && total > 0) engineTotal = total;
     const delta = done - engineDone;
     engineDone = done;
     loadedAssets += Math.max(0, delta);

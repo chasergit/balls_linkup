@@ -1,6 +1,18 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+function getCapacitor() {
+  return typeof window !== 'undefined' ? window.Capacitor || null : null;
+}
 
-const SoundPoolAudio = registerPlugin('SoundPoolAudio');
+function callNativeSoundPool(method, options) {
+  const cap = getCapacitor();
+  const plugin = cap?.Plugins?.SoundPoolAudio;
+  if (plugin && typeof plugin[method] === 'function') {
+    return Promise.resolve(plugin[method](options));
+  }
+  if (cap && typeof cap.nativePromise === 'function') {
+    return cap.nativePromise('SoundPoolAudio', method, options);
+  }
+  return Promise.reject(new Error('SoundPoolAudio plugin unavailable'));
+}
 
 const mainMusicUrl = new URL('../assets/audio/main_music.mp3', import.meta.url).href;
 
@@ -180,6 +192,8 @@ export class AudioManager {
     this.sfxDecoding = new Set();
     this.sfxLoadRetries = new Map();
     this.sfxDecodeRetries = new Map();
+    this.sfxUrls = SFX_URLS;
+    this.musicUrl = mainMusicUrl;
     this.rawMusic = null;
     this.musicBuffer = null;
     this.musicLoading = false;
@@ -195,10 +209,14 @@ export class AudioManager {
     this.unlocked = false;
     this.suspended = false;
     this.destroyed = false;
-    this.isNativeAndroid =
-      typeof Capacitor.isNativePlatform === 'function' &&
-      Capacitor.isNativePlatform() &&
-      Capacitor.getPlatform() === 'android';
+    const cap = getCapacitor();
+    this.isNativeAndroid = Boolean(
+      cap &&
+      typeof cap.isNativePlatform === 'function' &&
+      cap.isNativePlatform() &&
+      typeof cap.getPlatform === 'function' &&
+      cap.getPlatform() === 'android'
+    );
 
     if (this.isNativeAndroid) {
       this.unlocked = true;
@@ -211,7 +229,7 @@ export class AudioManager {
   }
 
   initNativeAudio() {
-    SoundPoolAudio.preload({
+    callNativeSoundPool('preload', {
       sfx: NATIVE_SFX_PATHS,
       music: NATIVE_MUSIC_PATH,
       musicVolume: MUSIC_VOLUME,
@@ -225,6 +243,10 @@ export class AudioManager {
         if (this.destroyed) return;
         console.warn('[Audio] Native SoundPool unavailable, falling back to Web Audio:', err);
         this.isNativeAndroid = false;
+        this.musicUrl = './audio/main_music.mp3';
+        this.sfxUrls = Object.fromEntries(
+          Object.entries(NATIVE_SFX_PATHS).map(([k, p]) => [k, `./${p.replace(/^public\//, '')}`]),
+        );
         this.initContext();
         this.preloadSfx();
         this.preloadMusic();
@@ -265,7 +287,7 @@ export class AudioManager {
   }
 
   loadSfx(name) {
-    const url = SFX_URLS[name];
+    const url = this.sfxUrls[name];
     if (!url || this.destroyed || this.sfxBuffers.has(name) || this.rawSfx.has(name) || this.sfxLoading.has(name)) {
       return;
     }
@@ -287,7 +309,7 @@ export class AudioManager {
   }
 
   preloadSfx() {
-    for (const name of Object.keys(SFX_URLS)) {
+    for (const name of Object.keys(this.sfxUrls)) {
       this.loadSfx(name);
     }
   }
@@ -296,7 +318,7 @@ export class AudioManager {
     if (this.destroyed || this.musicBuffer || this.rawMusic || this.musicLoading) return;
     if (!this.canRetry(this.musicLoadRetry)) return;
     this.musicLoading = true;
-    loadArrayBuffer(mainMusicUrl)
+    loadArrayBuffer(this.musicUrl)
       .then((ab) => {
         this.musicLoading = false;
         if (this.destroyed || !ab) return;
@@ -359,7 +381,7 @@ export class AudioManager {
 
   decodePending() {
     if (!this.webAudio || this.destroyed) return;
-    for (const name of Object.keys(SFX_URLS)) {
+    for (const name of Object.keys(this.sfxUrls)) {
       if (this.sfxBuffers.has(name)) continue;
       if (this.rawSfx.has(name)) {
         this.decodeOneSfx(name);
@@ -458,7 +480,7 @@ export class AudioManager {
     if (this.suspended === next) return;
     this.suspended = next;
     if (this.isNativeAndroid) {
-      SoundPoolAudio.setSuspended({ suspended: next }).catch(() => {});
+      callNativeSoundPool('setSuspended', { suspended: next }).catch(() => {});
       return;
     }
     if (next) {
@@ -479,7 +501,7 @@ export class AudioManager {
 
   syncMusic() {
     if (this.isNativeAndroid) {
-      SoundPoolAudio.syncMusic({
+      callNativeSoundPool('syncMusic', {
         playing: this.activeMusic !== 'none',
         muted: this.musicMuted,
         suspended: this.suspended,
@@ -519,7 +541,7 @@ export class AudioManager {
   play(name, volume = 0.55, rate = 1) {
     if (this.suspended || this.soundMuted || !this.unlocked || this.destroyed) return;
     if (this.isNativeAndroid) {
-      SoundPoolAudio.playSfx({
+      callNativeSoundPool('playSfx', {
         name,
         volume: Math.max(0, Math.min(1, volume)),
         rate: Math.max(0.5, Math.min(2.0, rate)),
@@ -566,7 +588,7 @@ export class AudioManager {
     this.destroyed = true;
     this.activeMusic = 'none';
     if (this.isNativeAndroid) {
-      SoundPoolAudio.syncMusic({ playing: false, muted: this.musicMuted, suspended: true }).catch(() => {});
+      callNativeSoundPool('syncMusic', { playing: false, muted: this.musicMuted, suspended: true }).catch(() => {});
     }
     this.stopMusicSource(false);
     if (this.musicGain) {

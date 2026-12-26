@@ -161,18 +161,12 @@ jobs:
               <color name="ic_launcher_background">#01154f</color>
           </resources>
           EOF
-          mkdir -p "${RES_DIR}/drawable"
+          mkdir -p "${RES_DIR}/drawable" "${RES_DIR}/drawable-land"
+          rm -f "${RES_DIR}"/drawable-port-*/splash.png "${RES_DIR}"/drawable-land-*/splash.png
           cp android-native/splash.png "${RES_DIR}/drawable/splash.png"
-          for d in "${RES_DIR}"/drawable-port-*; do
-            [ -d "${d}" ] && cp android-native/splash.png "${d}/splash.png"
-          done
           ffmpeg -y -v error -i android-native/icon.png \
             -vf "scale=420:420:flags=lanczos,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=#01154f" \
-            /tmp/splash_land.png
-          for d in "${RES_DIR}"/drawable-land-*; do
-            [ -d "${d}" ] && cp /tmp/splash_land.png "${d}/splash.png"
-          done
-          rm -f /tmp/splash_land.png
+            "${RES_DIR}/drawable-land/splash.png"
 
           npx cap sync android
 

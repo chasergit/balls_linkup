@@ -51,36 +51,38 @@ public class SoundPoolPlugin extends Plugin {
 
     @PluginMethod
     public void preload(PluginCall call) {
-        ensureSoundPool();
         AssetManager am = getContext().getAssets();
-
         JSObject sfxMap = call.getObject("sfx");
-        if (sfxMap != null) {
-            Iterator<String> keys = sfxMap.keys();
-            while (keys.hasNext()) {
-                String name = keys.next();
-                String path = sfxMap.getString(name);
-                if (path == null || path.isEmpty() || soundIds.containsKey(name)) continue;
-                try (AssetFileDescriptor afd = am.openFd(path)) {
-                    int id = soundPool.load(afd, 1);
-                    if (id > 0) {
-                        soundIds.put(name, id);
+        Double vol = call.getDouble("musicVolume");
+        String nextMusicPath = call.getString("music");
+
+        synchronized (this) {
+            ensureSoundPool();
+            if (sfxMap != null && soundPool != null) {
+                Iterator<String> keys = sfxMap.keys();
+                while (keys.hasNext()) {
+                    String name = keys.next();
+                    String path = sfxMap.getString(name);
+                    if (path == null || path.isEmpty() || soundIds.containsKey(name)) continue;
+                    try (AssetFileDescriptor afd = am.openFd(path)) {
+                        int id = soundPool.load(afd, 1);
+                        if (id > 0) {
+                            soundIds.put(name, id);
+                        }
+                    } catch (IOException ignored) {
+                        // Skip missing asset gracefully
                     }
-                } catch (IOException ignored) {
-                    // Skip missing asset gracefully
                 }
             }
-        }
 
-        Double vol = call.getDouble("musicVolume");
-        if (vol != null) {
-            musicVolume = Math.max(0f, Math.min(1f, vol.floatValue()));
-        }
+            if (vol != null) {
+                musicVolume = Math.max(0f, Math.min(1f, vol.floatValue()));
+            }
 
-        String nextMusicPath = call.getString("music");
-        if (nextMusicPath != null && !nextMusicPath.isEmpty()) {
-            musicPath = nextMusicPath;
-            prepareMusicIfNeeded();
+            if (nextMusicPath != null && !nextMusicPath.isEmpty()) {
+                musicPath = nextMusicPath;
+                prepareMusicIfNeeded();
+            }
         }
 
         call.resolve();
@@ -111,6 +113,7 @@ public class SoundPoolPlugin extends Plugin {
             mp.setVolume(musicVolume, musicVolume);
             mp.setOnPreparedListener(player -> {
                 synchronized (SoundPoolPlugin.this) {
+                    if (musicPlayer != player) return;
                     musicPrepared = true;
                     musicPreparing = false;
                     applyMusicStateLocked();

@@ -125,6 +125,33 @@ jobs:
 
           mkdir -p android/app/src/main/java/com/ballslinkup/game
           cp android-native/SoundPoolPlugin.java android/app/src/main/java/com/ballslinkup/game/SoundPoolPlugin.java
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          manifest_path = Path("android/app/src/main/AndroidManifest.xml")
+          text = manifest_path.read_text(encoding="utf-8")
+
+          def lock_portrait(match):
+              tag = match.group(0)
+              if "android:screenOrientation=" in tag:
+                  return re.sub(
+                      r'android:screenOrientation="[^"]*"',
+                      'android:screenOrientation="portrait"',
+                      tag,
+                  )
+              return tag.replace("<activity", '<activity\n            android:screenOrientation="portrait"', 1)
+
+          updated, count = re.subn(
+              r'<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>',
+              lock_portrait,
+              text,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("MainActivity not found in AndroidManifest.xml")
+          manifest_path.write_text(updated, encoding="utf-8")
+          PY
           cat <<'EOF' > android/app/src/main/java/com/ballslinkup/game/MainActivity.java
           package com.ballslinkup.game;
 
@@ -142,7 +169,7 @@ jobs:
           }
           EOF
 
-          # Generate launcher icons and splash screens from android-native/icon.png & splash.png
+          # Generate launcher icons and splash icon from android-native/icon.png
           RES_DIR="android/app/src/main/res"
           for spec in "mdpi:48:108" "hdpi:72:162" "xhdpi:96:216" "xxhdpi:144:324" "xxxhdpi:192:432"; do
             IFS=':' read -r d sz fg <<< "${spec}"

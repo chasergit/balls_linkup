@@ -99,13 +99,13 @@ const SIZE_TIERS = [
   { maxLevel: 14, rows: 4, cols: 6, minTypes: 6, maxTypes: 8, baseTime: 72 },
   { maxLevel: 22, rows: 6, cols: 6, minTypes: 8, maxTypes: 11, baseTime: 104 },
   { maxLevel: 32, rows: 6, cols: 7, minTypes: 11, maxTypes: 14, baseTime: 122 },
-  { maxLevel: 42, rows: 6, cols: 8, minTypes: 13, maxTypes: 17, baseTime: 142 },
-  { maxLevel: 52, rows: 6, cols: 10, minTypes: 15, maxTypes: 20, baseTime: 176 },
-  { maxLevel: 62, rows: 7, cols: 10, minTypes: 17, maxTypes: 22, baseTime: 210 },
-  { maxLevel: 72, rows: 8, cols: 9, minTypes: 19, maxTypes: 24, baseTime: 224 },
-  { maxLevel: 82, rows: 8, cols: 10, minTypes: 21, maxTypes: 26, baseTime: 256 },
-  { maxLevel: 91, rows: 9, cols: 10, minTypes: 23, maxTypes: 28, baseTime: 292 },
-  { maxLevel: 100, rows: 10, cols: 10, minTypes: 26, maxTypes: 30, baseTime: 330 },
+  { maxLevel: 42, rows: 6, cols: 8, minTypes: 14, maxTypes: 17, baseTime: 142 },
+  { maxLevel: 52, rows: 7, cols: 8, minTypes: 17, maxTypes: 20, baseTime: 176 },
+  { maxLevel: 62, rows: 8, cols: 8, minTypes: 20, maxTypes: 22, baseTime: 210 },
+  { maxLevel: 72, rows: 9, cols: 8, minTypes: 22, maxTypes: 24, baseTime: 224 },
+  { maxLevel: 82, rows: 10, cols: 8, minTypes: 24, maxTypes: 26, baseTime: 256 },
+  { maxLevel: 91, rows: 11, cols: 8, minTypes: 26, maxTypes: 28, baseTime: 292 },
+  { maxLevel: 100, rows: 12, cols: 8, minTypes: 28, maxTypes: 30, baseTime: 330 },
 ];
 
 const TOTAL_LEVELS = 100;
@@ -140,7 +140,8 @@ export const STAGES = Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
 });
 
 export function getStageConfig(stageId) {
-  const idx = Math.max(0, Math.min(STAGES.length - 1, (stageId | 0) - 1));
+  const n = Math.floor(Number(stageId) || 1);
+  const idx = Math.max(0, Math.min(STAGES.length - 1, n - 1));
   return STAGES[idx];
 }
 
@@ -654,10 +655,10 @@ export function applyGravity(grid, mode) {
 }
 
 export function getStarThresholds(totalCells = 16) {
-  const t = Math.max(0, Math.min(1, (totalCells - 16) / (100 - 16)));
+  const t = Math.max(0, Math.min(1, (totalCells - 16) / (96 - 16)));
   return {
-    three: 0.36 - 0.18 * t, // 36% at 4x4 (16 cells) -> 18% at 10x10 (100 cells)
-    two: 0.16 - 0.07 * t, // 16% at 4x4 (16 cells) -> 9% at 10x10 (100 cells)
+    three: 0.36 - 0.18 * t, // 36% at 4x4 (16 cells) -> 18% at 12x8 (96 cells)
+    two: 0.16 - 0.07 * t, // 16% at 4x4 (16 cells) -> 9% at 12x8 (96 cells)
   };
 }
 

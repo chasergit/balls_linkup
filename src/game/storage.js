@@ -51,7 +51,10 @@ export function loadSave(maxStageId = STAGES.length) {
       soundMuted: typeof parsed.soundMuted === 'boolean' ? parsed.soundMuted : base.soundMuted,
       musicMuted: typeof parsed.musicMuted === 'boolean' ? parsed.musicMuted : base.musicMuted,
       language: hasSavedLang ? parsed.language : base.language,
-      languageSaved: hasSavedLang,
+      languageSaved:
+        typeof parsed.languageSaved === 'boolean'
+          ? parsed.languageSaved && hasSavedLang
+          : hasSavedLang,
       ballStyle: hasValidStyle ? Math.floor(savedStyle) : base.ballStyle,
       ballStyleSaved: hasSavedStyle,
       zenMode: typeof parsed.zenMode === 'boolean' ? parsed.zenMode : base.zenMode,
@@ -72,10 +75,11 @@ export function writeSave(data) {
 export function recordStageResult(data, stageId, stars) {
   const prevStars = toSafeCount(data.stages[stageId]?.stars, 0);
   const safeStars = Math.min(3, toSafeCount(stars, 0));
+  if (safeStars <= prevStars) return data;
   const nextStages = {
     ...data.stages,
     [stageId]: {
-      stars: Math.max(prevStars, safeStars),
+      stars: safeStars,
     },
   };
   return {

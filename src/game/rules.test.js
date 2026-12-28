@@ -80,7 +80,7 @@ test('findLinkPath rejects path requiring 3 corners', () => {
   assert.equal(findLinkPath(blocked, 1, 1, 2, 2), null);
 });
 
-test('generateBoard creates even solvable pairs for all 100 levels (4x4 to 10x10)', () => {
+test('generateBoard creates even solvable pairs for all 100 levels (4x4 to 12x8)', () => {
   assert.equal(CANDIDATE_POOL.length, 30);
   assert.deepEqual(CANDIDATE_POOL, Array.from({ length: 30 }, (_, i) => i + 1));
   assert.equal(Object.keys(BUBBLE_SPRITES).length, 30);
@@ -91,12 +91,15 @@ test('generateBoard creates even solvable pairs for all 100 levels (4x4 to 10x10
   assert.equal(first.rows, 4);
   assert.equal(first.cols, 4);
   const last = getStageConfig(100);
-  assert.equal(last.rows, 10);
-  assert.equal(last.cols, 10);
+  assert.equal(last.rows, 12);
+  assert.equal(last.cols, 8);
   assert.equal(last.types, 30);
+  let prevTypes = 0;
   for (let id = 1; id <= 100; id++) {
     const cfg = getStageConfig(id);
-    assert.ok(cfg.rows <= 10 && cfg.cols <= 10, `level ${id} exceeds 10x10`);
+    assert.ok(cfg.rows <= 12 && cfg.cols <= 8, `level ${id} exceeds 12x8`);
+    assert.ok(cfg.types >= prevTypes, `level ${id} types dropped from ${prevTypes} to ${cfg.types}`);
+    prevTypes = cfg.types;
     const grid = generateBoard(cfg);
     assert.equal(grid.length, cfg.rows);
     assert.equal(grid[0].length, cfg.cols);
@@ -241,21 +244,23 @@ test('star ratings scale with board size and remaining time', () => {
   assert.equal(calculateStars(25, 100, true), 2);
   assert.equal(calculateStars(5, 100, true), 1);
   assert.equal(calculateStars(80, 100, false), 0);
-  // Larger boards (e.g. 10x10 = 100 cells) are more lenient than 4x4 (16 cells)
+  // Larger boards (12x8 = 96 cells) are more lenient than 4x4 (16 cells)
   assert.equal(calculateStars(25, 100, true, 16), 2);
-  assert.equal(calculateStars(25, 100, true, 100), 3);
+  assert.equal(calculateStars(25, 100, true, 96), 3);
   assert.equal(calculateStars(10, 100, true, 16), 1);
-  assert.equal(calculateStars(10, 100, true, 100), 2);
-  assert.equal(calculateStars(5, 100, true, 100), 1);
+  assert.equal(calculateStars(10, 100, true, 96), 2);
+  assert.equal(calculateStars(5, 100, true, 96), 1);
 
   const lv100 = getStageConfig(100);
   const lv100Cells = lv100.rows * lv100.cols;
   const lv100Pairs = lv100Cells / 2;
   const th100 = getStarThresholds(lv100Cells);
-  assert.ok(th100.two >= 0.08 && th100.three - th100.two >= 0.08);
+  assert.equal(lv100Cells, 96);
+  assert.ok(Math.abs(th100.three - 0.18) < 1e-9);
+  assert.ok(Math.abs(th100.two - 0.09) < 1e-9);
   assert.ok((lv100.time * (1 - th100.three)) / lv100Pairs >= 5);
-  assert.equal(calculateStars(18, 100, true, 100), 3);
-  assert.equal(calculateStars(9, 100, true, 100), 2);
+  assert.equal(calculateStars(18, 100, true, 96), 3);
+  assert.equal(calculateStars(9, 100, true, 96), 2);
 });
 
 test('computeDominantColor ignores transparent pixels and computes weighted hex RGB', () => {
@@ -358,10 +363,25 @@ test('loadSave sanitizes corrupted stages entries and clamps star counts', () =>
     assert.equal('hints' in save, false);
     assert.equal('shuffles' in save, false);
     assert.equal(save.ballStyle, 1);
+    const afterLoss = recordStageResult(save, 5, 0);
+    assert.equal(afterLoss, save);
+    assert.equal('5' in afterLoss.stages, false);
     const updated = recordStageResult(save, 3, 2);
     assert.equal(updated.stages[3].stars, 2);
+    assert.equal(recordStageResult(updated, 3, 1), updated);
+    assert.equal(recordStageResult(updated, 3, 0), updated);
     assert.equal('hints' in updated, false);
     assert.equal('shuffles' in updated, false);
+    assert.equal(save.languageSaved, false);
+
+    store.set('bubbles_linkup_js_save_v1', JSON.stringify({ language: 'ru', languageSaved: false }));
+    assert.equal(loadSave().languageSaved, false);
+
+    store.set('bubbles_linkup_js_save_v1', JSON.stringify({ language: 'ru' }));
+    assert.equal(loadSave().languageSaved, true);
+
+    store.set('bubbles_linkup_js_save_v1', JSON.stringify({ language: 'ru', languageSaved: true }));
+    assert.equal(loadSave().languageSaved, true);
   } finally {
     if (prevWindow === undefined) delete globalThis.window;
     else globalThis.window = prevWindow;

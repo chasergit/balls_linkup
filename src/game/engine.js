@@ -398,7 +398,6 @@ export class LinkUpEngine {
       stageId: this.stageId,
       totalStages: STAGES.length,
       timeLeft: this.timeLeft,
-      totalTime: this.totalTime,
       timeRatio: Math.max(0, Math.min(1, this.timeLeft / Math.max(1, this.totalTime))),
       starTwo: two,
       starThree: three,
@@ -418,7 +417,7 @@ export class LinkUpEngine {
   }
 
   startStage(stageId, fromUser = true) {
-    let target = Math.max(1, Math.min(STAGES.length, stageId | 0));
+    let target = Math.max(1, Math.min(STAGES.length, Math.floor(Number(stageId) || 1)));
     if (!isStageUnlocked(this.save, target)) {
       if (fromUser) return false;
       target = getHighestUnlockedStage(this.save, STAGES.length);
@@ -563,7 +562,6 @@ export class LinkUpEngine {
       if (this.gameState === 'playing' || this.gameState === 'paused') {
         this.zenUsedInStage = true;
       }
-      this.lowTimeBeepTimer = 0;
     }
     writeSave(this.save);
     this.emitHud();
@@ -764,14 +762,13 @@ export class LinkUpEngine {
     const rows = this.stageConfig.rows;
     const cols = this.stageConfig.cols;
     const isMobile = viewW < 640;
-    const isShortLandscape = viewH < 480 && viewW >= 640;
     const probeStyle = this.safeProbe ? getComputedStyle(this.safeProbe) : null;
     const sat = probeStyle ? parseFloat(probeStyle.paddingTop) || 0 : 0;
     const sar = probeStyle ? parseFloat(probeStyle.paddingRight) || 0 : 0;
     const sab = probeStyle ? parseFloat(probeStyle.paddingBottom) || 0 : 0;
     const sal = probeStyle ? parseFloat(probeStyle.paddingLeft) || 0 : 0;
-    const topPad = (isMobile ? 96 : isShortLandscape ? 72 : 86) + sat;
-    const botPad = (isShortLandscape ? 114 : isMobile ? 76 : 80) + sab;
+    const topPad = (isMobile ? 96 : 86) + sat;
+    const botPad = (isMobile ? 76 : 80) + sab;
     const sideLeft = (isMobile ? 12 : 28) + sal;
     const sideRight = (isMobile ? 12 : 28) + sar;
     const availW = Math.max(200, viewW - sideLeft - sideRight);
@@ -1049,19 +1046,49 @@ export class LinkUpEngine {
 
     this.audio.play('burst', 0.58);
 
-    // Apply stage gravity shift & enqueue smooth visual slide offsets
-    const moves = applyGravity(this.grid, this.stageConfig.gravity);
+    // Apply stage gravity shift & enqueue smooth visual slide offsets (preserving in-flight offsets)
     const cols = this.stageConfig.cols;
-    for (let i = 0; i < moves.length; i++) {
-      const m = moves[i];
-      const key = m.toR * cols + m.toC;
-      let off = this.slideOffsets.get(key);
-      if (!off) {
-        off = this.slidePool.length > 0 ? this.slidePool.pop() : { dx: 0, dy: 0 };
-        this.slideOffsets.set(key, off);
+    for (const pt of [a, b]) {
+      const k = pt.r * cols + pt.c;
+      const old = this.slideOffsets.get(k);
+      if (old) {
+        this.slideOffsets.delete(k);
+        this.slidePool.push(old);
       }
-      off.dx = (m.fromC - m.toC) * this.layout.cellSize;
-      off.dy = (m.fromR - m.toR) * this.layout.cellSize;
+    }
+    const moves = applyGravity(this.grid, this.stageConfig.gravity);
+    if (moves.length > 0) {
+      const oldOffsets = this.slideOffsets;
+      const movedFrom = new Set();
+      const movedTo = new Set();
+      for (let i = 0; i < moves.length; i++) {
+        movedFrom.add(moves[i].fromR * cols + moves[i].fromC);
+        movedTo.add(moves[i].toR * cols + moves[i].toC);
+      }
+      const nextOffsets = new Map();
+      // Keep offsets for stationary tiles
+      for (const [key, off] of oldOffsets) {
+        if (!movedFrom.has(key) && !movedTo.has(key)) {
+          nextOffsets.set(key, off);
+        }
+      }
+      // Compute combined offsets for moved tiles without mutating oldOffsets during read
+      for (let i = 0; i < moves.length; i++) {
+        const m = moves[i];
+        const prevOff = oldOffsets.get(m.fromR * cols + m.fromC);
+        const toKey = m.toR * cols + m.toC;
+        const off = this.slidePool.length > 0 ? this.slidePool.pop() : { dx: 0, dy: 0 };
+        off.dx = (prevOff ? prevOff.dx : 0) + (m.fromC - m.toC) * this.layout.cellSize;
+        off.dy = (prevOff ? prevOff.dy : 0) + (m.fromR - m.toR) * this.layout.cellSize;
+        nextOffsets.set(toKey, off);
+      }
+      // Recycle retired oldOffset objects back into the pool
+      for (const [key, off] of oldOffsets) {
+        if (movedFrom.has(key) || movedTo.has(key)) {
+          this.slidePool.push(off);
+        }
+      }
+      this.slideOffsets = nextOffsets;
     }
 
     if (this.remainingPairs <= 0) {
@@ -1100,10 +1127,9 @@ export class LinkUpEngine {
         ? 1
         : calculateStars(this.timeLeft, this.totalTime, won, totalCells);
 
-    this.save = recordStageResult(this.save, this.stageId, this.starsEarned);
-    writeSave(this.save);
-
     if (won) {
+      this.save = recordStageResult(this.save, this.stageId, this.starsEarned);
+      writeSave(this.save);
       this.audio.play('win', 0.68);
       this.spawnBurst(this.layout.viewW / 2, this.layout.viewH * 0.42, '#ffe455', 26, 260);
       this.spawnBurst(this.layout.viewW / 2, this.layout.viewH * 0.45, '#5ef2ff', 22, 240);
@@ -1288,15 +1314,8 @@ export class LinkUpEngine {
       if (this.blockedPair.timer <= 0) this.blockedPair = null;
     }
 
-    if (this.activeLink) {
-      this.activeLink.age += dt;
-      if (this.activeLink.age >= this.activeLink.duration) {
-        this.finishActiveLink();
-        if (this.gameState !== 'playing') return;
-      }
-    }
-
-    // Countdown timer (paused in Zen mode)
+    // Countdown timer (paused in Zen mode) — tick before finishActiveLink so a
+    // non-last pair completing on the exact expiry frame ends cleanly without burst+lose overlap.
     if (!this.save.zenMode) {
       const prevSec = Math.ceil(this.timeLeft);
       this.timeLeft = Math.max(0, this.timeLeft - dt);
@@ -1310,9 +1329,18 @@ export class LinkUpEngine {
       if (Math.ceil(this.timeLeft) !== prevSec) {
         this.emitHud();
       }
-      if (this.timeLeft <= 0 && !this.activeLink) {
-        this.finalizeEnd(false);
+    }
+
+    if (this.activeLink) {
+      this.activeLink.age += dt;
+      if (this.activeLink.age >= this.activeLink.duration) {
+        this.finishActiveLink();
+        if (this.gameState !== 'playing') return;
       }
+    }
+
+    if (!this.save.zenMode && this.timeLeft <= 0 && !this.activeLink) {
+      this.finalizeEnd(false);
     }
   }
 
@@ -1522,9 +1550,14 @@ export class LinkUpEngine {
         ctx.font = `900 ${fontPx}px system-ui, -apple-system, sans-serif`;
       }
       ctx.lineWidth = Math.max(5, Math.round(5.5 * s));
-      ctx.strokeText(pop.text, pop.x, pop.y);
+      const margin = 12;
+      const maxWidth = Math.max(80, viewW - margin * 2);
+      const measured = ctx.measureText(pop.text).width;
+      const halfW = Math.min(measured, maxWidth) / 2;
+      const clampedX = Math.max(margin + halfW, Math.min(viewW - margin - halfW, pop.x));
+      ctx.strokeText(pop.text, clampedX, pop.y, maxWidth);
       ctx.fillStyle = pop.color || '#ffe855';
-      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.fillText(pop.text, clampedX, pop.y, maxWidth);
     }
     ctx.restore();
 

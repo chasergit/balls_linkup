@@ -136,6 +136,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Все пройденные уровни и звёзды будут удалены.",
     resetConfirmBtn: "Сбросить",
     cancel: "Отмена",
+    rotatePortrait: "Поверните устройство вертикально",
   },
   uk: {
     gameTitleLine1: 'З’ЄДНАЙ',
@@ -185,6 +186,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Усі пройдені рівні та зірки буде видалено.",
     resetConfirmBtn: "Скинути",
     cancel: "Скасувати",
+    rotatePortrait: "Поверніть пристрій вертикально",
   },
   en: {
     gameTitleLine1: 'BALLS',
@@ -234,6 +236,7 @@ export const TRANSLATIONS = {
     resetProgressText: "All completed levels and stars will be cleared.",
     resetConfirmBtn: "Reset",
     cancel: "Cancel",
+    rotatePortrait: "Please rotate your device to portrait mode",
   },
   fr: {
     gameTitleLine1: 'RELIE LES',
@@ -283,6 +286,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Tous les niveaux terminés et étoiles seront supprimés.",
     resetConfirmBtn: "Réinitialiser",
     cancel: "Annuler",
+    rotatePortrait: "Veuillez tourner votre appareil en mode portrait",
   },
   it: {
     gameTitleLine1: 'COLLEGA LE',
@@ -332,6 +336,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Tutti i livelli completati e le stelle saranno eliminati.",
     resetConfirmBtn: "Azzera",
     cancel: "Annulla",
+    rotatePortrait: "Ruota il dispositivo in verticale",
   },
   de: {
     gameTitleLine1: 'VERBINDE',
@@ -381,6 +386,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Alle abgeschlossenen Level und Sterne werden gelöscht.",
     resetConfirmBtn: "Zurücksetzen",
     cancel: "Abbrechen",
+    rotatePortrait: "Bitte drehe dein Gerät ins Hochformat",
   },
   es: {
     gameTitleLine1: 'UNE',
@@ -430,6 +436,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Se borrarán todos los niveles completados y estrellas.",
     resetConfirmBtn: "Reiniciar",
     cancel: "Cancelar",
+    rotatePortrait: "Gira tu dispositivo a modo vertical",
   },
   'pt-BR': {
     gameTitleLine1: 'LIGUE AS',
@@ -479,6 +486,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Todos os níveis concluídos e estrelas serão apagados.",
     resetConfirmBtn: "Redefinir",
     cancel: "Cancelar",
+    rotatePortrait: "Gire o dispositivo para o modo retrato",
   },
   'pt-PT': {
     gameTitleLine1: 'LIGA AS',
@@ -528,6 +536,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Todos os níveis concluídos e estrelas serão apagados.",
     resetConfirmBtn: "Repor",
     cancel: "Cancelar",
+    rotatePortrait: "Roda o dispositivo para o modo retrato",
   },
   pl: {
     gameTitleLine1: 'POŁĄCZ',
@@ -577,6 +586,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Wszystkie ukończone poziomy i gwiazdki zostaną usunięte.",
     resetConfirmBtn: "Resetuj",
     cancel: "Anuluj",
+    rotatePortrait: "Obróć urządzenie do pozycji pionowej",
   },
   ar: {
     gameTitleLine1: 'صِل',
@@ -626,6 +636,7 @@ export const TRANSLATIONS = {
     resetProgressText: "سيتم مسح جميع المستويات المكتملة والنجوم.",
     resetConfirmBtn: "إعادة تعيين",
     cancel: "إلغاء",
+    rotatePortrait: "يُرجى تدوير جهازك إلى الوضع العمودي",
   },
   ja: {
     gameTitleLine1: 'ボールを',
@@ -675,6 +686,7 @@ export const TRANSLATIONS = {
     resetProgressText: "クリア済みのステージと星がすべて消去されます。",
     resetConfirmBtn: "リセット",
     cancel: "キャンセル",
+    rotatePortrait: "端末を縦向きにしてください",
   },
   ko: {
     gameTitleLine1: '공을',
@@ -724,6 +736,7 @@ export const TRANSLATIONS = {
     resetProgressText: "완료한 레벨과 별이 모두 삭제됩니다.",
     resetConfirmBtn: "초기화",
     cancel: "취소",
+    rotatePortrait: "기기를 세로 모드로 돌려주세요",
   },
   'zh-CN': {
     gameTitleLine1: '连接',
@@ -773,6 +786,7 @@ export const TRANSLATIONS = {
     resetProgressText: "所有已通关关卡和星星将被清除。",
     resetConfirmBtn: "重置",
     cancel: "取消",
+    rotatePortrait: "请将设备竖屏显示",
   },
   'zh-TW': {
     gameTitleLine1: '連接',
@@ -822,6 +836,7 @@ export const TRANSLATIONS = {
     resetProgressText: "所有已通關關卡與星星將會清除。",
     resetConfirmBtn: "重置",
     cancel: "取消",
+    rotatePortrait: "請將裝置轉為直向",
   },
   th: {
     gameTitleLine1: 'เชื่อม',
@@ -871,6 +886,7 @@ export const TRANSLATIONS = {
     resetProgressText: "ด่านที่ผ่านแล้วและดาวทั้งหมดจะถูกลบ",
     resetConfirmBtn: "รีเซ็ต",
     cancel: "ยกเลิก",
+    rotatePortrait: "โปรดหมุนอุปกรณ์เป็นแนวตั้ง",
   },
   vi: {
     gameTitleLine1: 'NỐI',
@@ -920,6 +936,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Tất cả màn đã vượt qua và sao sẽ bị xóa.",
     resetConfirmBtn: "Đặt lại",
     cancel: "Hủy",
+    rotatePortrait: "Vui lòng xoay thiết bị theo chiều dọc",
   },
   id: {
     gameTitleLine1: 'HUBUNG',
@@ -969,6 +986,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Semua level selesai dan bintang akan dihapus.",
     resetConfirmBtn: "Atur ulang",
     cancel: "Batal",
+    rotatePortrait: "Putar perangkat ke mode potret",
   },
   tr: {
     gameTitleLine1: 'TOP',
@@ -1018,6 +1036,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Tamamlanan tüm seviyeler ve yıldızlar silinecek.",
     resetConfirmBtn: "Sıfırla",
     cancel: "İptal",
+    rotatePortrait: "Lütfen cihazınızı dikey konuma çevirin",
   },
   cs: {
     gameTitleLine1: 'SPOJ',
@@ -1067,6 +1086,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Všechny dokončené úrovně a hvězdy budou smazány.",
     resetConfirmBtn: "Resetovat",
     cancel: "Zrušit",
+    rotatePortrait: "Otočte zařízení na výšku",
   },
   nl: {
     gameTitleLine1: 'VERBIND',
@@ -1116,6 +1136,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Alle voltooide levels en sterren worden gewist.",
     resetConfirmBtn: "Resetten",
     cancel: "Annuleren",
+    rotatePortrait: "Draai je apparaat naar staande weergave",
   },
   sv: {
     gameTitleLine1: 'KOPPLA',
@@ -1165,6 +1186,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Alla avklarade banor och stjärnor kommer att raderas.",
     resetConfirmBtn: "Återställ",
     cancel: "Avbryt",
+    rotatePortrait: "Vrid enheten till stående läge",
   },
   no: {
     gameTitleLine1: 'KOBLE',
@@ -1214,6 +1236,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Alle fullførte nivåer og stjerner vil bli slettet.",
     resetConfirmBtn: "Tilbakestill",
     cancel: "Avbryt",
+    rotatePortrait: "Roter enheten til stående modus",
   },
   da: {
     gameTitleLine1: 'FORBIND',
@@ -1263,6 +1286,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Alle gennemførte baner og stjerner vil blive slettet.",
     resetConfirmBtn: "Nulstil",
     cancel: "Annuller",
+    rotatePortrait: "Drej enheden til stående tilstand",
   },
   fi: {
     gameTitleLine1: 'YHDISTÄ',
@@ -1312,6 +1336,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Kaikki läpäistyt tasot ja tähdet poistetaan.",
     resetConfirmBtn: "Nollaa",
     cancel: "Peruuta",
+    rotatePortrait: "Käännä laite pystyasentoon",
   },
   hu: {
     gameTitleLine1: 'KÖSD ÖSSZE',
@@ -1361,6 +1386,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Minden teljesített pálya és csillag törlődik.",
     resetConfirmBtn: "Törlés",
     cancel: "Mégse",
+    rotatePortrait: "Fordítsd el az eszközt álló módba",
   },
   el: {
     gameTitleLine1: 'ΕΝΩΣΕ ΤΙΣ',
@@ -1410,6 +1436,7 @@ export const TRANSLATIONS = {
     resetProgressText: "Όλα τα ολοκληρωμένα επίπεδα και τα αστέρια θα διαγραφούν.",
     resetConfirmBtn: "Επαναφορά",
     cancel: "Ακύρωση",
+    rotatePortrait: "Περιστρέψτε τη συσκευή κάθετα",
   },
 };
 

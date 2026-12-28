@@ -23,6 +23,7 @@ const ICONS = {
   infinity: `<svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z"/></svg>`,
   trash: `<svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>`,
   check: `<svg viewBox="0 0 16 16" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-6.5"/></svg>`,
+  rotatePhone: `<svg viewBox="0 0 64 64" class="rotate-icon" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="19" y="8" width="26" height="48" rx="5"/><path d="M28 49h8"/><path d="M12 22A22 22 0 0 1 20 9"/><path d="m11 16 1 6 6-1"/></svg>`,
 };
 
 const RING_RADIUS = 50;
@@ -73,6 +74,10 @@ app.innerHTML = `
         <span id="loading-percent" class="loading-percent">0%</span>
       </div>
     </div>
+    <div id="rotate-overlay" class="rotate-overlay" role="alert" aria-live="assertive">
+      ${ICONS.rotatePhone}
+      <p id="rotate-text" class="rotate-text" data-rtl-text>Rotate device to portrait</p>
+    </div>
   </main>
 `;
 
@@ -82,6 +87,7 @@ const modalLayer = document.getElementById('modal-layer');
 const loadingOverlay = document.getElementById('loading-overlay');
 const loadingProgressEl = document.getElementById('loading-ring-progress');
 const loadingPercentEl = document.getElementById('loading-percent');
+const rotateTextEl = document.getElementById('rotate-text');
 
 function updateLoadingProgress(percent) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
@@ -175,18 +181,18 @@ function renderTitle(hud) {
           </button>
           <div class="flex flex-col gap-2 w-full">
             <button id="btn-open-stages" type="button" class="btn-ocean w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
-              ${ICONS.levels}<span>${t('selectLevelBtn', { total: hud.totalStages })}</span>
+              ${ICONS.levels}<span data-rtl-text>${t('selectLevelBtn', { total: hud.totalStages })}</span>
             </button>
             <button id="btn-title-zen" type="button" aria-pressed="${hud.zenMode ? 'true' : 'false'}" class="btn-ocean zen-toggle ${hud.zenMode ? 'is-active' : ''} w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
-              ${ICONS.infinity}<span>${t('zenMode')}</span>
+              ${ICONS.infinity}<span data-rtl-text>${t('zenMode')}</span>
               <span class="zen-toggle-check" aria-hidden="true">${ICONS.check}</span>
             </button>
             <button id="btn-title-style" type="button" class="btn-ocean w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
               <img src="${BALL_STYLE_ICONS[hud.ballStyle] || BALL_STYLE_ICONS[1]}" alt="" class="w-5 h-5 object-contain" draggable="false" />
-              <span>${t('ballStyle')}</span>
+              <span data-rtl-text>${t('ballStyle')}</span>
             </button>
             <button id="btn-title-lang" type="button" class="btn-ocean w-full py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
-              ${ICONS.globe}<span>${t('language')}</span>
+              ${ICONS.globe}<span data-rtl-text>${t('language')}</span>
             </button>
           </div>
         </div>
@@ -233,34 +239,34 @@ function mountPlayingHud(hud) {
   mountedHudLang = hud.language;
   uiLayer.innerHTML = `
     <div class="fixed inset-0 flex flex-col justify-between safe-hud pointer-events-none">
-      <div class="flex items-start justify-between gap-2 w-full">
-        <div class="ocean-panel rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-3 sm:gap-4 pointer-events-auto">
+      <div class="hud-top flex items-start justify-between gap-2 w-full">
+        <div class="hud-stats ocean-panel rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-3 sm:gap-4 pointer-events-auto">
           <div class="flex flex-col leading-none">
             <span class="text-[10px] font-bold text-cyan-200/80 uppercase tracking-wider">${t('stageLabel')}</span>
-            <span id="hud-stage" data-testid="hud-stage" class="text-lg sm:text-2xl font-black text-amber-300 tabular-nums hud-stroke">1</span>
+            <span id="hud-stage" data-testid="hud-stage" class="hud-stats-val text-lg sm:text-2xl font-black text-amber-300 tabular-nums hud-stroke">1</span>
           </div>
           <div class="w-px h-7 bg-cyan-300/30"></div>
           <div class="flex flex-col leading-none">
             <span class="text-[10px] font-bold text-cyan-200/80 uppercase tracking-wider">${t('pairsLabel')}</span>
-            <span id="hud-pairs" data-testid="hud-pairs" class="text-lg sm:text-2xl font-black text-cyan-100 tabular-nums hud-stroke">0/0</span>
+            <span id="hud-pairs" data-testid="hud-pairs" class="hud-stats-val text-lg sm:text-2xl font-black text-cyan-100 tabular-nums hud-stroke">0/0</span>
           </div>
         </div>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
-          <button id="btn-music" type="button" tabindex="-1" aria-label="" class="ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer"></button>
-          <button id="btn-sound" type="button" tabindex="-1" aria-label="" class="ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer"></button>
-          <button id="btn-restart" type="button" tabindex="-1" aria-label="${t('restartAria')}" class="ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer">
+        <div class="hud-actions flex items-center gap-1.5 sm:gap-2 shrink-0 pointer-events-auto">
+          <button id="btn-music" type="button" tabindex="-1" aria-label="" class="hud-action-btn ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer"></button>
+          <button id="btn-sound" type="button" tabindex="-1" aria-label="" class="hud-action-btn ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer"></button>
+          <button id="btn-restart" type="button" tabindex="-1" aria-label="${t('restartAria')}" class="hud-action-btn ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer">
             ${ICONS.restart}
           </button>
-          <button id="btn-pause" type="button" tabindex="-1" aria-label="${t('pauseAria')}" class="ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-amber-300 hover:brightness-110 active:scale-95 transition cursor-pointer">
+          <button id="btn-pause" type="button" tabindex="-1" aria-label="${t('pauseAria')}" class="hud-action-btn ocean-panel w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-amber-300 hover:brightness-110 active:scale-95 transition cursor-pointer">
             ${ICONS.pause}
           </button>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 w-full pb-1">
-        <div class="ocean-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5 w-full max-w-[290px] sm:max-w-[330px] pointer-events-auto">
-          <span id="hud-time-text" data-testid="hud-time" class="text-xs font-black tabular-nums hud-stroke min-w-[40px] text-white">0</span>
+      <div class="flex items-center justify-center gap-2 sm:gap-3 w-full pb-1">
+        <div class="ocean-panel rounded-2xl px-3 h-10 flex items-center gap-2.5 flex-1 min-w-0 max-w-[290px] sm:max-w-[330px] pointer-events-auto">
+          <span id="hud-time-text" data-testid="hud-time" data-rtl-text class="text-xs font-black tabular-nums hud-stroke min-w-[40px] text-white">0</span>
           <div class="timer-track">
             <div class="h-3 rounded-full bg-[#061c42] border border-cyan-300/35 overflow-hidden">
               <div id="hud-timer-bar" class="h-full rounded-full transition-[width] bg-gradient-to-r from-emerald-400"></div>
@@ -271,8 +277,8 @@ function mountPlayingHud(hud) {
           </div>
         </div>
 
-        <div class="flex items-center gap-2 pointer-events-auto">
-          <button id="btn-hint" type="button" tabindex="-1" aria-label="${t('hintAria')}" class="ocean-panel rounded-2xl px-3 py-2 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer">
+        <div class="flex items-center gap-2 shrink-0 pointer-events-auto">
+          <button id="btn-hint" type="button" tabindex="-1" aria-label="${t('hintAria')}" class="ocean-panel rounded-2xl px-3 h-10 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-cyan-100 hover:brightness-110 active:scale-95 transition cursor-pointer">
             ${ICONS.hint}<span class="hidden sm:inline">${t('hintBtn')}</span>
             <span id="hud-hints" data-testid="hud-hints" class="min-w-[20px] h-5 px-1 rounded-full bg-black/45 text-white text-[11px] flex items-center justify-center tabular-nums">0</span>
           </button>
@@ -434,18 +440,19 @@ function renderModals(hud) {
     `;
     const finishLanguageModal = (code) => {
       languageOpen = false;
-      if (code) {
-        engine.setLanguage(code, true);
-      } else {
-        engine.markLanguageConfirmed();
-      }
       if (pendingStyleAfterLanguage) {
         pendingStyleAfterLanguage = false;
         if (!currentHud?.ballStyleSaved) {
           styleOpen = true;
         }
       }
-      renderAll(currentHud);
+      if (code) {
+        engine.setLanguage(code, true);
+      } else {
+        const alreadySaved = Boolean(currentHud?.languageSaved);
+        engine.markLanguageConfirmed();
+        if (alreadySaved) renderAll(currentHud);
+      }
     };
     document.getElementById('btn-close-lang').onclick = () => finishLanguageModal(null);
     const langList = document.getElementById('lang-list');
@@ -647,7 +654,7 @@ function renderModals(hud) {
         <div class="ocean-modal rounded-3xl w-full max-w-sm p-6 flex flex-col items-center gap-4 text-center">
           <div>
             <h2 class="text-3xl font-black hud-stroke ${won ? 'text-amber-300' : 'text-rose-300'}">${titleText}</h2>
-            ${gameCompleted ? `<p class="text-sm font-extrabold text-amber-200 hud-stroke mt-0.5">${t('allLevelsDone', { total: hud.totalStages })}</p>` : ''}
+            ${gameCompleted ? `<p class="text-sm font-extrabold text-amber-200 hud-stroke mt-0.5" data-rtl-text>${t('allLevelsDone', { total: hud.totalStages })}</p>` : ''}
           </div>
           ${starsHtml}
           <div class="flex flex-col gap-4 w-full">
@@ -673,6 +680,12 @@ function renderModals(hud) {
 
 function renderAll(hud) {
   if (!hud) return;
+  if (rotateTextEl) {
+    const rotateCopy = t('rotatePortrait');
+    if (rotateTextEl.textContent !== rotateCopy) {
+      rotateTextEl.textContent = rotateCopy;
+    }
+  }
   if (hud.gameState === 'title') {
     if (stagesOpen) {
       mountedHudMode = 'hidden';
@@ -710,7 +723,6 @@ const isAutostart = params.get('autostart') === '1';
 
 const SELF_SFX_BUTTONS = new Set(['btn-hint', 'btn-sound', 'btn-title-sound', 'btn-resume']);
 let lastSfxBtn = null;
-let lastSfxTs = 0;
 
 app.addEventListener(
   'touchstart',
@@ -727,8 +739,15 @@ app.addEventListener(
     if (!btn || btn.disabled || !engine || SELF_SFX_BUTTONS.has(btn.id)) return;
     if (btn.closest('.overflow-y-auto, .lang-list')) return;
     lastSfxBtn = btn;
-    lastSfxTs = performance.now();
     engine.playClick();
+  },
+  true,
+);
+
+app.addEventListener(
+  'pointercancel',
+  () => {
+    lastSfxBtn = null;
   },
   true,
 );
@@ -738,10 +757,11 @@ app.addEventListener(
   (e) => {
     const btn = e.target?.closest?.('button');
     if (!btn || btn.disabled || !engine || SELF_SFX_BUTTONS.has(btn.id)) return;
-    if (btn === lastSfxBtn && performance.now() - lastSfxTs < 700) {
+    if (e.detail > 0 && btn === lastSfxBtn) {
       lastSfxBtn = null;
       return;
     }
+    lastSfxBtn = null;
     engine.playClick();
   },
   true,
@@ -763,6 +783,22 @@ engine = new LinkUpEngine(
 );
 renderAll(currentHud);
 
+const landscapeMq = typeof window.matchMedia === 'function'
+  ? window.matchMedia('(orientation: landscape) and (max-height: 540px)')
+  : null;
+const syncLandscapePause = () => {
+  if (landscapeMq && landscapeMq.matches && engine && currentHud?.gameState === 'playing') {
+    engine.pauseGame();
+  }
+};
+if (landscapeMq) {
+  if (typeof landscapeMq.addEventListener === 'function') {
+    landscapeMq.addEventListener('change', syncLandscapePause);
+  } else if (typeof landscapeMq.addListener === 'function') {
+    landscapeMq.addListener(syncLandscapePause);
+  }
+}
+
 const uiReadyPromise = preloadUiImages(uiUrls, () => {
   loadedAssets += 1;
   syncPreloadPercent();
@@ -777,6 +813,7 @@ Promise.all([engine.whenAssetsReady(), uiReadyPromise]).then(() => {
       engine.markLanguageConfirmed();
       const st = Number(params.get('stage') || '1');
       engine.startStage(Number.isFinite(st) && st >= 1 ? Math.floor(st) : 1, false);
+      syncLandscapePause();
     } else if (!currentHud?.languageSaved) {
       pendingStyleAfterLanguage = !currentHud?.ballStyleSaved;
       languageOpen = true;

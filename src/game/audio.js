@@ -208,6 +208,7 @@ export class AudioManager {
     this.webAudio = null;
     this.unlocked = false;
     this.suspended = false;
+    this.suspendPromise = null;
     this.destroyed = false;
     const cap = getCapacitor();
     this.isNativeAndroid = Boolean(
@@ -486,15 +487,28 @@ export class AudioManager {
     if (next) {
       this.stopMusicSource(true);
       if (this.webAudio && this.webAudio.state === 'running') {
-        this.webAudio.suspend().catch(() => {});
+        const ctx = this.webAudio;
+        const p = ctx.suspend().catch(() => {}).finally(() => {
+          if (this.suspendPromise === p) this.suspendPromise = null;
+        });
+        this.suspendPromise = p;
       }
     } else {
-      if (this.unlocked && this.webAudio && this.webAudio.state !== 'running' && this.webAudio.state !== 'closed') {
-        this.webAudio.resume().then(() => {
-          if (!this.destroyed) this.syncMusic();
-        }).catch(() => {});
+      const wait = this.suspendPromise;
+      const resumeCtx = () => {
+        if (this.destroyed || this.suspended || this.suspendPromise) return;
+        if (this.unlocked && this.webAudio && this.webAudio.state !== 'running' && this.webAudio.state !== 'closed') {
+          this.webAudio.resume().then(() => {
+            if (!this.destroyed && !this.suspended) this.syncMusic();
+          }).catch(() => {});
+        } else {
+          this.syncMusic();
+        }
+      };
+      if (wait) {
+        wait.then(resumeCtx);
       } else {
-        this.syncMusic();
+        resumeCtx();
       }
     }
   }
@@ -611,6 +625,7 @@ export class AudioManager {
     this.musicDecoding = false;
     this.musicLoadRetry = { count: 0, nextAt: 0 };
     this.musicDecodeRetry = { count: 0, nextAt: 0 };
+    this.suspendPromise = null;
     if (this.webAudio) {
       if (this.webAudio.state !== 'closed') {
         this.webAudio.close().catch(() => {});
